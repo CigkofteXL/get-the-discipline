@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,10 +16,12 @@ class ShieldScreen extends StatefulWidget {
 
 class _ShieldScreenState extends State<ShieldScreen> {
   final TextEditingController _domainController = TextEditingController();
+  final TextEditingController _reasonController = TextEditingController();
 
   @override
   void dispose() {
     _domainController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
@@ -44,9 +44,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
     _domainController.clear();
   }
 
+  void _addReason() {
+    final raw = _reasonController.text.trim();
+    if (raw.isEmpty) return;
+    widget.controller.addReason(raw);
+    _reasonController.clear();
+  }
+
   String _formatDate(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(dt.day)}.${two(dt.month)}.${dt.year} • ${two(dt.hour)}:${two(dt.minute)}';
+    return '${two(dt.day)}.${two(dt.month)}.${dt.year} · ${two(dt.hour)}:${two(dt.minute)}';
   }
 
   @override
@@ -54,6 +61,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
     final c = widget.controller;
     final relapses = c.relapses;
     final domains = c.blockedDomains;
+    final reasons = c.reasons;
 
     final Map<String, int> triggerCounts = {};
     for (final r in relapses) {
@@ -63,30 +71,134 @@ class _ShieldScreenState extends State<ShieldScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
+        // Personal Reasons (shown inside Panic Mode)
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GtdSectionHeader(title: 'BIRAKMA SEBEPLERİM'),
+              const SizedBox(height: 6),
+              const Text(
+                'Kriz Modu açıldığında bu sebepler sırayla karşına çıkar.',
+                style: TextStyle(fontSize: 12, color: GtdColors.textMuted),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _reasonController,
+                      onSubmitted: (_) => _addReason(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: GtdColors.textPrimary,
+                      ),
+                      decoration: gtdInputDecoration('Yeni bir sebep ekle...'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: _addReason,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: GtdColors.textPrimary,
+                      foregroundColor: GtdColors.bg,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Icon(Icons.add_rounded, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (reasons.isEmpty)
+                const Text(
+                  'Henüz sebep eklenmedi.',
+                  style: TextStyle(fontSize: 13, color: GtdColors.textMuted),
+                )
+              else
+                ...reasons.map((r) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GtdColors.bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GtdColors.borderSubtle),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: const BoxDecoration(
+                            color: GtdColors.accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            r,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: GtdColors.textPrimary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => c.removeReason(r),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: GtdColors.textMuted,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
         // DNS Shield Card
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'DNS KALKANI (ÜCRETSİZ ENGELLEME)',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                  color: GtdColors.gold,
+              GtdSectionHeader(
+                title: 'DNS KALKANI',
+                trailing: Text(
+                  'Ücretsiz',
+                  style: GtdText.label(
+                    size: 10,
+                    color: GtdColors.accent,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               const Text(
                 'Android: Ayarlar → Ağ ve İnternet → Özel DNS alanına adresi yapıştır.\n'
                 'Fedora: Ağ Ayarları → IPv4 DNS alanına IP adresini gir.',
                 style: TextStyle(
                   fontSize: 12,
                   color: GtdColors.textSecondary,
-                  height: 1.45,
+                  height: 1.5,
                 ),
               ),
               const SizedBox(height: 14),
@@ -96,8 +208,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: GtdColors.bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: GtdColors.border),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: GtdColors.borderSubtle),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,17 +235,19 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: GtdColors.surfaceElevated,
+                                color: GtdColors.accentSoft,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: GtdColors.borderStrong),
+                                border: Border.all(
+                                  color: GtdColors.accent.withValues(alpha: 0.4),
+                                ),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.copy_rounded,
-                                    size: 13,
-                                    color: GtdColors.gold,
+                                    size: 12,
+                                    color: GtdColors.accent,
                                   ),
                                   SizedBox(width: 4),
                                   Text(
@@ -141,7 +255,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: GtdColors.gold,
+                                      color: GtdColors.accent,
                                     ),
                                   ),
                                 ],
@@ -152,19 +266,19 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${dns.privateDnsHost}  •  ${dns.ipv4}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        '${dns.privateDnsHost}  ·  ${dns.ipv4}',
+                        style: GtdText.mono(
+                          size: 11.5,
                           color: GtdColors.textPrimary,
+                          letterSpacing: 0.3,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
                         dns.description,
                         style: const TextStyle(
-                          fontSize: 11,
-                          color: GtdColors.textSecondary,
+                          fontSize: 11.5,
+                          color: GtdColors.textMuted,
                         ),
                       ),
                     ],
@@ -174,22 +288,14 @@ class _ShieldScreenState extends State<ShieldScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
         // Custom Domain Blocklist + /etc/hosts export
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'ÖZEL ENGELLEME LİSTESİ (/etc/hosts)',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                  color: GtdColors.textSecondary,
-                ),
-              ),
+              const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -211,14 +317,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       backgroundColor: GtdColors.textPrimary,
                       foregroundColor: GtdColors.bg,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                        horizontal: 15,
                         vertical: 14,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
+                      elevation: 0,
                     ),
-                    child: const Icon(Icons.add, size: 20),
+                    child: const Icon(Icons.add_rounded, size: 20),
                   ),
                 ],
               ),
@@ -235,16 +342,17 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     decoration: BoxDecoration(
                       color: GtdColors.bg,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: GtdColors.border),
+                      border: Border.all(color: GtdColors.borderSubtle),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           d,
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: GtdText.mono(
+                            size: 11.5,
                             color: GtdColors.textPrimary,
+                            letterSpacing: 0.2,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -261,7 +369,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -271,37 +379,60 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         .join('\n');
                     _copy(hostsText, '/etc/hosts bloğu');
                   },
-                  icon: const Icon(Icons.terminal_rounded, size: 16),
-                  label: const Text('Linux /etc/hosts Bloğunu Kopyala'),
+                  icon: const Icon(Icons.terminal_rounded, size: 15),
+                  label: const Text(
+                    'Linux /etc/hosts Bloğunu Kopyala',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: GtdColors.blue,
-                    side: BorderSide(
-                      color: GtdColors.blue.withValues(alpha: 0.45),
+                    foregroundColor: GtdColors.textPrimary,
+                    side: const BorderSide(color: GtdColors.borderSubtle),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
         // Trigger Analysis
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'TETİKLEYİCİ ANALİZİ',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                  color: GtdColors.textSecondary,
+              const GtdSectionHeader(title: 'TETİKLEYİCİ ANALİZİ'),
+              const SizedBox(height: 10),
+              if (c.primaryTriggers.isNotEmpty) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: c.primaryTriggers.map((t) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GtdColors.accentSoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        t,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: GtdColors.accent,
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
-              ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 14),
+              ],
               if (sortedTriggers.isEmpty)
                 const Text(
                   'Henüz sıfırlama kaydı yok. Temiz ilerliyorsun.',
@@ -330,11 +461,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
                               ),
                             ),
                             Text(
-                              '${entry.value} kez • %${(ratio * 100).round()}',
-                              style: const TextStyle(
-                                fontSize: 12,
+                              '${entry.value} kez · %${(ratio * 100).round()}',
+                              style: GtdText.mono(
+                                size: 11.5,
                                 color: GtdColors.textSecondary,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                                letterSpacing: 0.4,
                               ),
                             ),
                           ],
@@ -344,7 +475,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             value: ratio,
-                            minHeight: 5,
+                            minHeight: 4,
                             backgroundColor: GtdColors.bg,
                             valueColor: const AlwaysStoppedAnimation<Color>(
                               GtdColors.danger,
@@ -358,23 +489,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
         // Milestones
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'KİLOMETRE TAŞLARI',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                  color: GtdColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
+              const GtdSectionHeader(title: 'KİLOMETRE TAŞLARI'),
+              const SizedBox(height: 14),
               ...kMilestones.map((m) {
                 final unlocked = c.elapsed.inDays >= m.days;
                 return Padding(
@@ -387,21 +510,24 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: unlocked
-                              ? GtdColors.gold.withValues(alpha: 0.16)
+                              ? GtdColors.accentSoft
                               : GtdColors.bg,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(9),
                           border: Border.all(
-                            color: unlocked ? GtdColors.gold : GtdColors.border,
+                            color: unlocked
+                                ? GtdColors.accent.withValues(alpha: 0.6)
+                                : GtdColors.borderSubtle,
                           ),
                         ),
                         child: Text(
                           '${m.days}G',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                          style: GtdText.mono(
+                            size: 11,
+                            weight: FontWeight.w700,
                             color: unlocked
-                                ? GtdColors.gold
+                                ? GtdColors.accent
                                 : GtdColors.textMuted,
+                            letterSpacing: 0.5,
                           ),
                         ),
                       ),
@@ -434,8 +560,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         unlocked
                             ? Icons.check_circle_rounded
                             : Icons.lock_outline_rounded,
-                        size: 18,
-                        color: unlocked ? GtdColors.gold : GtdColors.textMuted,
+                        size: 17,
+                        color:
+                            unlocked ? GtdColors.accent : GtdColors.textMuted,
                       ),
                     ],
                   ),
@@ -444,22 +571,14 @@ class _ShieldScreenState extends State<ShieldScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
         // Relapse History
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'SIFIRLAMA GEÇMİŞİ',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                  color: GtdColors.textSecondary,
-                ),
-              ),
+              const GtdSectionHeader(title: 'SIFIRLAMA GEÇMİŞİ'),
               const SizedBox(height: 12),
               if (relapses.isEmpty)
                 const Text(
@@ -473,11 +592,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ...relapses.map((r) {
                   return Container(
                     margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(13),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: GtdColors.bg,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: GtdColors.border),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GtdColors.borderSubtle),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -494,7 +613,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                               ),
                             ),
                             Text(
-                              'Şiddet ${r.intensity}/5 • ${r.lostStreakDays}g seri',
+                              'Şiddet ${r.intensity}/5 · ${r.lostStreakDays}g seri',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: GtdColors.textMuted,
@@ -508,15 +627,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           style: const TextStyle(
                             fontSize: 13,
                             color: GtdColors.textPrimary,
-                            height: 1.4,
+                            height: 1.45,
                           ),
                         ),
                         const SizedBox(height: 5),
                         Text(
                           _formatDate(r.date),
-                          style: const TextStyle(
-                            fontSize: 10,
+                          style: GtdText.mono(
+                            size: 10,
                             color: GtdColors.textMuted,
+                            letterSpacing: 0.4,
                           ),
                         ),
                       ],
@@ -524,6 +644,24 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   );
                 }),
             ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Replay Onboarding Option
+        OutlinedButton(
+          onPressed: c.reopenOnboarding,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: GtdColors.textSecondary,
+            side: const BorderSide(color: GtdColors.borderSubtle),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text(
+            'İlk Kurulumu Yeniden Aç',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
         ),
       ],
