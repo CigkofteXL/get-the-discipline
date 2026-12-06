@@ -1,0 +1,269 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/gtd_models.dart';
+import '../storage/local_storage.dart';
+
+class GtdController extends ChangeNotifier {
+  GtdController({LocalStorage? storage}) : _storage = storage ?? LocalStorage();
+
+  final LocalStorage _storage;
+
+  GtdSnapshot _data = GtdSnapshot.initial();
+  Duration _elapsed = Duration.zero;
+  Timer? _clockTimer;
+  bool _initialized = false;
+
+  // Deep Work Focus Timer
+  int _focusPresetMinutes = 50;
+  int _focusSecondsLeft = 50 * 60;
+  bool _isFocusRunning = false;
+  Timer? _focusTimer;
+
+  bool get initialized => _initialized;
+  Duration get elapsed => _elapsed;
+  Duration get bestStreak => Duration(seconds: _data.bestStreakSeconds);
+  int get disciplineXp => _data.disciplineXp;
+  int get urgesConquered => _data.urgesConquered;
+  int get focusMinutesToday => _data.focusMinutesToday;
+  String get manifesto => _data.manifesto;
+  List<DisciplineTask> get tasks => List.unmodifiable(_data.tasks);
+  List<RelapseEntry> get relapses => List.unmodifiable(_data.relapses);
+  List<String> get blockedDomains => List.unmodifiable(_data.blockedDomains);
+
+  int get focusPresetMinutes => _focusPresetMinutes;
+  int get focusSecondsLeft => _focusSecondsLeft;
+  bool get isFocusRunning => _isFocusRunning;
+
+  bool get isDailyPledgeLocked =>
+      _data.pledgeDayKey == GtdSnapshot.dayKeyOf(DateTime.now());
+
+  Milestone get currentRank {
+    Milestone current = const Milestone(
+      days: 0,
+      title: 'BAŞLANGIÇ',
+      subtitle: 'İlk 24 saati tamamla.',
+    );
+    for (final m in kMilestones) {
+      if (_elapsed.inDays >= m.days) {
+        current = m;
+      } else {
+        break;
+      }
+    }
+    return current;
+  }
+
+  Milestone get nextMilestone {
+    for (final m in kMilestones) {
+      if (_elapsed.inDays < m.days) {
+        return m;
+      }
+    }
+    return kMilestones.last;
+  }
+
+  double get nextMilestoneProgress {
+    final prevDays = currentRank.days;
+    final nextDays = nextMilestone.days;
+    if (nextDays <= prevDays) return 1.0;
+    final totalSeconds = (nextDays - prevDays) * 86400;
+    final currentSeconds = _elapsed.inSeconds - (prevDays * 86400);
+    return (currentSeconds / totalSeconds).clamp(0.0, 1.0);
+  }
+
+  Future<void> init() async {
+    _data = await _storage.load();
+    _checkDayRollover();
+    _syncElapsed(persistIfBest: false);
+    _initialized = true;
+    notifyListeners();
+
+    _clockTimer?.cancel();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _checkDayRollover();
+      _syncElapsed(persistIfBest: true);
+    });
+  }
+
+  void _checkDayRollover() {
+    final todayKey = GtdSnapshot.dayKeyOf(DateTime.now());
+    if (_data.lastActiveDayKey != todayKey) {
+      for (final task in _data.tasks) {
+        task.isDone = false;
+      }
+      _data.focusMinutesToday = 0;
+      _data.lastActiveDayKey = todayKey;
+      _persist();
+    }
+  }
+
+  void _syncElapsed({required bool persistIfBest}) {
+    final diff = DateTime.now().difference(_data.streakStart);
+    _elapsed = diff.isNegative ? Duration.zero : diff;
+    if (_elapsed.inSeconds > _data.bestStreakSeconds) {
+      _data.bestStreakSeconds = _elapsed.inSeconds;
+      if (persistIfBest && _elapsed.inSeconds % 30 == 0) {
+        _persist();
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() => _storage.save(_data);
+
+  void lockDailyPledge() {
+    if (isDailyPledgeLocked) return;
+    _data.pledgeDayKey = GtdSnapshot.dayKeyOf(DateTime.now());
+    _data.disciplineXp += 50;
+    _persist();
+    notifyListeners();
+  }
+
+  void recordConqueredUrge() {
+    _data.urgesConquered += 1;
+    _data.disciplineXp += 25;
+    _persist();
+    notifyListeners();
+  }
+
+  void recordRelapse({
+    required String trigger,
+    required int intensity,
+    required String note,
+  }) {
+    final now = DateTime.now();
+    _data.relapses.insert(
+      0,
+      RelapseEntry(
+        date: now,
+        trigger: trigger,
+        intensity: intensity,
+        note: note.trim().isEmpty ? 'Not girilmedi.' : note.trim(),
+        lostStreakDays: _elapsed.inDays,
+      ),
+    );
+    _data.streakStart = now;
+    _elapsed = Duration.zero;
+    _persist();
+    notifyListeners();
+  }
+
+  void updateManifesto(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
+    _data.manifesto = trimmed;
+    _persist();
+    notifyListeners();
+  }
+
+  void toggleTask(String id) {
+    for (final task in _data.tasks) {
+      if (task.id == id) {
+        task.isDone = !task.isDone;
+        _data.disciplineXp += task.isDone ? task.xp : -task.xp;
+        if (_data.disciplineXp < 0) _data.disciplineXp = 0;
+        _persist();
+        notifyListeners();
+        return;
+      }
+    }
+  }
+
+  void addTask({
+    required String title,
+    required TaskCategory category,
+    required int xp,
+  }) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    _data.tasks.add(
+      DisciplineTask(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        title: trimmed,
+        category: category,
+        xp: xp,
+      ),
+    );
+    _persist();
+    notifyListeners();
+  }
+
+  void deleteTask(String id) {
+    _data.tasks.removeWhere((t) => t.id == id);
+    _persist();
+    notifyListeners();
+  }
+
+  void addBlockedDomain(String raw) {
+    final clean = raw
+        .trim()
+        .toLowerCase()
+        .replaceAll('https://', '')
+        .replaceAll('http://', '')
+        .replaceAll('www.', '');
+    if (clean.isEmpty || _data.blockedDomains.contains(clean)) return;
+    _data.blockedDomains.insert(0, clean);
+    _persist();
+    notifyListeners();
+  }
+
+  void removeBlockedDomain(String domain) {
+    _data.blockedDomains.remove(domain);
+    _persist();
+    notifyListeners();
+  }
+
+  void setFocusPreset(int minutes) {
+    _focusTimer?.cancel();
+    _isFocusRunning = false;
+    _focusPresetMinutes = minutes;
+    _focusSecondsLeft = minutes * 60;
+    notifyListeners();
+  }
+
+  void toggleFocusTimer() {
+    if (_isFocusRunning) {
+      _focusTimer?.cancel();
+      _isFocusRunning = false;
+      notifyListeners();
+      return;
+    }
+    _isFocusRunning = true;
+    notifyListeners();
+    _focusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_focusSecondsLeft <= 1) {
+        completeFocusSession();
+      } else {
+        _focusSecondsLeft -= 1;
+        notifyListeners();
+      }
+    });
+  }
+
+  void resetFocusTimer() {
+    _focusTimer?.cancel();
+    _isFocusRunning = false;
+    _focusSecondsLeft = _focusPresetMinutes * 60;
+    notifyListeners();
+  }
+
+  void completeFocusSession() {
+    _focusTimer?.cancel();
+    final earnedXp = _focusPresetMinutes >= 50 ? 60 : 35;
+    _isFocusRunning = false;
+    _data.focusMinutesToday += _focusPresetMinutes;
+    _data.disciplineXp += earnedXp;
+    _focusSecondsLeft = _focusPresetMinutes * 60;
+    _persist();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    _focusTimer?.cancel();
+    super.dispose();
+  }
+}
