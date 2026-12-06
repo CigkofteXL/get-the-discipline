@@ -11,10 +11,12 @@ class DashboardScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenProtocolTab,
+    required this.onOpenCalendarTab,
   });
 
   final GtdController controller;
   final VoidCallback onOpenProtocolTab;
+  final VoidCallback onOpenCalendarTab;
 
   void _toast(BuildContext context, String msg) {
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -24,16 +26,18 @@ class DashboardScreen extends StatelessWidget {
   }
 
   void _openRelapseSheet(BuildContext context) {
-    String selectedTrigger = kTriggers.first;
+    String selectedTrigger = controller.primaryTriggers.isNotEmpty
+        ? controller.primaryTriggers.first
+        : kTriggers.first;
     int intensity = 3;
     String note = '';
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: GtdColors.surface,
+      backgroundColor: GtdColors.surfaceElevated,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         side: BorderSide(color: GtdColors.borderStrong),
       ),
       builder: (ctx) {
@@ -41,31 +45,38 @@ class DashboardScreen extends StatelessWidget {
           builder: (ctx, setSheet) {
             return Padding(
               padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
+                left: 22,
+                right: 22,
                 top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
               ),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'BOZULMA ANALİZ KAYDI',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.4,
-                        color: GtdColors.danger,
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: GtdColors.borderStrong,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'BOZULMA ANALİZİ',
+                      style: GtdText.label(color: GtdColors.danger),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Sebebi tespit et, zayıf noktayı kapat ve yeni seriye başla.',
+                      'Suçluluk döngüsüne girme. Tetikleyiciyi yakala, dersi al ve yeni seriye başla.',
                       style: TextStyle(
                         fontSize: 13,
                         color: GtdColors.textSecondary,
+                        height: 1.45,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -75,21 +86,22 @@ class DashboardScreen extends StatelessWidget {
                       children: kTriggers.map((trigger) {
                         final selected = trigger == selectedTrigger;
                         return GestureDetector(
-                          onTap: () => setSheet(() => selectedTrigger = trigger),
+                          onTap: () =>
+                              setSheet(() => selectedTrigger = trigger),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
+                              horizontal: 13,
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? GtdColors.danger.withValues(alpha: 0.18)
-                                  : GtdColors.surfaceElevated,
-                              borderRadius: BorderRadius.circular(8),
+                                  ? GtdColors.dangerSoft
+                                  : GtdColors.surface,
+                              borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: selected
                                     ? GtdColors.danger
-                                    : GtdColors.border,
+                                    : GtdColors.borderSubtle,
                               ),
                             ),
                             child: Text(
@@ -110,19 +122,11 @@ class DashboardScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'DÜRTÜ ŞİDDETİ',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.3,
-                            color: GtdColors.textSecondary,
-                          ),
-                        ),
+                        Text('DÜRTÜ ŞİDDETİ', style: GtdText.label(size: 10)),
                         Text(
                           '$intensity / 5',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                          style: GtdText.mono(
+                            size: 13,
                             color: GtdColors.textPrimary,
                           ),
                         ),
@@ -134,6 +138,7 @@ class DashboardScreen extends StatelessWidget {
                       max: 5,
                       divisions: 4,
                       activeColor: GtdColors.danger,
+                      inactiveColor: GtdColors.border,
                       onChanged: (v) => setSheet(() => intensity = v.round()),
                     ),
                     TextFormField(
@@ -145,7 +150,7 @@ class DashboardScreen extends StatelessWidget {
                         focusColor: GtdColors.danger,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Row(
                       children: [
                         Expanded(
@@ -155,11 +160,14 @@ class DashboardScreen extends StatelessWidget {
                               foregroundColor: GtdColors.textSecondary,
                               side: const BorderSide(color: GtdColors.border),
                               padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                             child: const Text('Vazgeç'),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: ElevatedButton(
                             onPressed: () {
@@ -169,12 +177,19 @@ class DashboardScreen extends StatelessWidget {
                                 note: note,
                               );
                               Navigator.of(ctx).pop();
-                              _toast(context, 'Kayıt alındı. Yeni seri şimdi başladı.');
+                              _toast(
+                                context,
+                                'Kayıt alındı. Yeni seri şimdi başladı.',
+                              );
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: GtdColors.danger,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 0,
                             ),
                             child: const Text(
                               'Kaydet ve Sıfırla',
@@ -200,35 +215,30 @@ class DashboardScreen extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: GtdColors.surface,
+      backgroundColor: GtdColors.surfaceElevated,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         side: BorderSide(color: GtdColors.borderStrong),
       ),
       builder: (ctx) {
         return Padding(
           padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
+            left: 22,
+            right: 22,
             top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'KİŞİSEL MANİFESTO',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                  color: GtdColors.gold,
-                ),
+                style: GtdText.label(color: GtdColors.accent),
               ),
               const SizedBox(height: 6),
               const Text(
-                'Bu cümle kriz anında doğrudan karşına çıkar. Net ve ciddi yaz.',
+                'Kriz anında ekranı açtığında karşına çıkacak ana sözün.',
                 style: TextStyle(fontSize: 12, color: GtdColors.textSecondary),
               ),
               const SizedBox(height: 14),
@@ -254,7 +264,11 @@ class DashboardScreen extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: GtdColors.textPrimary,
                     foregroundColor: GtdColors.bg,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
                   ),
                   child: const Text(
                     'KAYDET',
@@ -282,176 +296,221 @@ class DashboardScreen extends StatelessWidget {
     final completed = tasks.where((t) => t.isDone).length;
     final ratio = tasks.isEmpty ? 0.0 : completed / tasks.length;
     final nextM = controller.nextMilestone;
+    final todayStatus = controller.todayStatus;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 108),
       children: [
-        GtdCard(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // ==================== BOXLESS HERO COUNTER ====================
+        Column(
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: GtdColors.accentSoft,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: GtdColors.accent.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                controller.currentRank.title,
+                style: GtdText.label(
+                  size: 10,
+                  color: GtdColors.accent,
+                  letterSpacing: 2.0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            StreakRing(
+              size: 242,
+              progress: controller.nextMilestoneProgress,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'TEMİZ SÜRE',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.7,
+                  Text('TEMİZ SÜRE', style: GtdText.label(size: 10)),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$days',
+                    style: GtdText.display(size: 72, letterSpacing: -2.5),
+                  ),
+                  Text(
+                    'GÜN',
+                    style: GtdText.label(
+                      size: 11,
                       color: GtdColors.textSecondary,
+                      letterSpacing: 3.0,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: GtdColors.gold.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: GtdColors.gold.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Text(
-                      controller.currentRank.title,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                        color: GtdColors.gold,
-                      ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${two(hours)}:${two(minutes)}:${two(seconds)}',
+                    style: GtdText.mono(
+                      size: 14,
+                      color: GtdColors.accent,
+                      letterSpacing: 2.0,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              StreakRing(
-                progress: controller.nextMilestoneProgress,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$days',
-                      style: const TextStyle(
-                        fontSize: 56,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                        color: GtdColors.textPrimary,
-                        fontFeatures: [FontFeature.tabularFigures()],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Sonraki eşik · ${nextM.title} (${nextM.days}g) · %${(controller.nextMilestoneProgress * 100).round()}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: GtdColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 22),
+            // Clean dual action buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _openRelapseSheet(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GtdColors.textSecondary,
+                      side: const BorderSide(color: GtdColors.borderSubtle),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'GÜN',
+                    child: const Text(
+                      'Sıfırla / Analiz',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      controller.recordConqueredUrge();
+                      _toast(context, 'Dürtü yenildi. (+25 XP)');
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: GtdColors.textPrimary,
+                      foregroundColor: GtdColors.bg,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      'Dürtüyü Yendim',
+                      style: TextStyle(
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 2.0,
-                        color: GtdColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: GtdColors.bg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: GtdColors.border),
-                      ),
-                      child: Text(
-                        '${two(hours)}:${two(minutes)}:${two(seconds)}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.3,
-                          color: GtdColors.textPrimary,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 26),
+
+        // ==================== MINIMAL SUMMARY STRIP ====================
+        GtdCard(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: _StripStat(
+                  label: 'EN İYİ SERİ',
+                  value: '${controller.bestStreak.inDays}g',
                 ),
               ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Sonraki hedef: ${nextM.title} (${nextM.days}g)',
-                    style: const TextStyle(
+              Container(width: 1, height: 28, color: GtdColors.borderSubtle),
+              Expanded(
+                child: _StripStat(
+                  label: 'DİSİPLİN',
+                  value: '${controller.disciplineXp} XP',
+                  accent: true,
+                ),
+              ),
+              Container(width: 1, height: 28, color: GtdColors.borderSubtle),
+              Expanded(
+                child: _StripStat(
+                  label: 'BUGÜN ODAK',
+                  value: '${controller.focusMinutesToday} dk',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // ==================== DAILY CHECK-IN ====================
+        GtdCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: 'GÜNLÜK KONTROL',
+                trailing: InkWell(
+                  onTap: onOpenCalendarTab,
+                  child: const Text(
+                    'Takvim →',
+                    style: TextStyle(
                       fontSize: 12,
                       color: GtdColors.textSecondary,
                     ),
                   ),
-                  Text(
-                    '%${(controller.nextMilestoneProgress * 100).round()}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: GtdColors.gold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: controller.nextMilestoneProgress,
-                  minHeight: 4,
-                  backgroundColor: GtdColors.bg,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(GtdColors.gold),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _openRelapseSheet(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: GtdColors.textSecondary,
-                        side: const BorderSide(color: GtdColors.borderStrong),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
-                        'Sıfırla / Analiz',
-                        style: TextStyle(fontSize: 12),
-                      ),
+                    child: _CheckInChip(
+                      label: 'Temiz',
+                      selected: todayStatus == DayStatus.clean,
+                      activeColor: GtdColors.textPrimary,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        controller.setDayStatus(
+                          DateTime.now(),
+                          DayStatus.clean,
+                        );
+                        _toast(context, 'Bugün temiz olarak işlendi.');
+                      },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        controller.recordConqueredUrge();
-                        _toast(context, 'Dürtü yenildi! (+25 XP)');
+                    child: _CheckInChip(
+                      label: 'Zorlandım',
+                      selected: todayStatus == DayStatus.tough,
+                      activeColor: GtdColors.accent,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        controller.setDayStatus(
+                          DateTime.now(),
+                          DayStatus.tough,
+                        );
+                        _toast(context, 'Zorlandın ama ayakta kaldın.');
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: GtdColors.textPrimary,
-                        foregroundColor: GtdColors.bg,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
-                        'Dürtüyü Yendim',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CheckInChip(
+                      label: 'Bozdum',
+                      selected: todayStatus == DayStatus.relapse,
+                      activeColor: GtdColors.danger,
+                      onTap: () => _openRelapseSheet(context),
                     ),
                   ),
                 ],
@@ -459,150 +518,32 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
-        // Daily Pledge
-        GestureDetector(
-          onTap: () {
-            if (controller.isDailyPledgeLocked) return;
-            HapticFeedback.mediumImpact();
-            controller.lockDailyPledge();
-            _toast(context, 'Bugünün yemini kilitlendi (+50 XP)');
-          },
-          child: GtdCard(
-            borderColor: controller.isDailyPledgeLocked
-                ? GtdColors.emerald.withValues(alpha: 0.55)
-                : null,
-            child: Row(
-              children: [
-                Icon(
-                  controller.isDailyPledgeLocked
-                      ? Icons.verified_rounded
-                      : Icons.fingerprint_rounded,
-                  color: controller.isDailyPledgeLocked
-                      ? GtdColors.emerald
-                      : GtdColors.textPrimary,
-                  size: 26,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        controller.isDailyPledgeLocked
-                            ? 'BUGÜNÜN YEMİNİ VERİLDİ'
-                            : 'GÜNLÜK SÖZ VER (+50 XP)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.3,
-                          color: controller.isDailyPledgeLocked
-                              ? GtdColors.emerald
-                              : GtdColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        controller.isDailyPledgeLocked
-                            ? 'Bugün temiz ve odaklı kalma sözün kayıt altında.'
-                            : 'Bugün dürtülerine yenilmeyeceğine söz ver.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: GtdColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // 4 Metrics
-        Row(
-          children: [
-            Expanded(
-              child: _MetricBox(
-                label: 'EN UZUN SERİ',
-                value: '${controller.bestStreak.inDays} Gün',
-                icon: Icons.military_tech_outlined,
-                accent: GtdColors.gold,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _MetricBox(
-                label: 'DİSİPLİN PUANI',
-                value: '${controller.disciplineXp} XP',
-                icon: Icons.bolt_rounded,
-                accent: GtdColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _MetricBox(
-                label: 'YENİLEN DÜRTÜ',
-                value: '${controller.urgesConquered} Kez',
-                icon: Icons.shield_outlined,
-                accent: GtdColors.emerald,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _MetricBox(
-                label: 'BUGÜN ODAK',
-                value: '${controller.focusMinutesToday} dk',
-                icon: Icons.timelapse_rounded,
-                accent: GtdColors.blue,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Daily Protocol Preview
+        // ==================== DAILY PROTOCOL PREVIEW ====================
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'GÜNLÜK PROTOKOL',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      color: GtdColors.textSecondary,
-                    ),
+              GtdSectionHeader(
+                title: 'GÜNLÜK PROTOKOL',
+                trailing: Text(
+                  '$completed / ${tasks.length}',
+                  style: GtdText.mono(
+                    size: 12,
+                    color: GtdColors.textPrimary,
                   ),
-                  Text(
-                    '$completed / ${tasks.length}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: GtdColors.textPrimary,
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: ratio,
-                  minHeight: 4,
-                  backgroundColor: GtdColors.bg,
+                  minHeight: 3,
+                  backgroundColor: GtdColors.border,
                   valueColor:
-                      const AlwaysStoppedAnimation<Color>(GtdColors.emerald),
+                      const AlwaysStoppedAnimation<Color>(GtdColors.accent),
                 ),
               ),
               const SizedBox(height: 10),
@@ -612,25 +553,41 @@ class DashboardScreen extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     controller.toggleTask(t.id);
                   },
+                  borderRadius: BorderRadius.circular(8),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(
                       children: [
-                        Icon(
-                          t.isDone
-                              ? Icons.check_circle_rounded
-                              : Icons.radio_button_unchecked_rounded,
-                          size: 19,
-                          color: t.isDone
-                              ? GtdColors.emerald
-                              : GtdColors.textMuted,
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: t.isDone
+                                ? GtdColors.accent
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: t.isDone
+                                  ? GtdColors.accent
+                                  : GtdColors.borderStrong,
+                              width: 1.4,
+                            ),
+                          ),
+                          child: t.isDone
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: GtdColors.bg,
+                                )
+                              : null,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             t.title,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 13.5,
                               color: t.isDone
                                   ? GtdColors.textMuted
                                   : GtdColors.textPrimary,
@@ -650,57 +607,55 @@ class DashboardScreen extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: onOpenProtocolTab,
+                    style: TextButton.styleFrom(
+                      foregroundColor: GtdColors.textSecondary,
+                      padding: EdgeInsets.zero,
+                    ),
                     child: const Text(
-                      'Tümünü gör →',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: GtdColors.textSecondary,
-                      ),
+                      'Tüm protokol →',
+                      style: TextStyle(fontSize: 12),
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
-        // Personal Manifesto
+        // ==================== PERSONAL MANIFESTO ====================
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'KİŞİSEL MANİFESTO',
+              GtdSectionHeader(
+                title: 'KİŞİSEL MANİFESTO',
+                trailing: InkWell(
+                  onTap: () => _openManifestoSheet(context),
+                  child: const Text(
+                    'Düzenle',
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      color: GtdColors.gold,
+                      fontSize: 12,
+                      color: GtdColors.textSecondary,
                     ),
                   ),
-                  InkWell(
-                    onTap: () => _openManifestoSheet(context),
-                    child: const Text(
-                      'Düzenle',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: GtdColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                '"${controller.manifesto}"',
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.55,
-                  fontStyle: FontStyle.italic,
-                  color: GtdColors.textPrimary,
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.only(left: 14),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: GtdColors.accent, width: 2),
+                  ),
+                ),
+                child: Text(
+                  '"${controller.manifesto}"',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.6,
+                    fontStyle: FontStyle.italic,
+                    color: GtdColors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -711,52 +666,75 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-class _MetricBox extends StatelessWidget {
-  const _MetricBox({
+class _StripStat extends StatelessWidget {
+  const _StripStat({
     required this.label,
     required this.value,
-    required this.icon,
-    required this.accent,
+    this.accent = false,
   });
 
   final String label;
   final String value;
-  final IconData icon;
-  final Color accent;
+  final bool accent;
 
   @override
   Widget build(BuildContext context) {
-    return GtdCard(
-      padding: const EdgeInsets.all(15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                  color: GtdColors.textMuted,
-                ),
-              ),
-              Icon(icon, size: 15, color: accent),
-            ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: GtdText.label(size: 9, letterSpacing: 1.4)),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: GtdText.display(
+            size: 18,
+            letterSpacing: -0.3,
+            color: accent ? GtdColors.accent : GtdColors.textPrimary,
           ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: GtdColors.textPrimary,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CheckInChip extends StatelessWidget {
+  const _CheckInChip({
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? activeColor.withValues(alpha: 0.16)
+              : GtdColors.bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? activeColor : GtdColors.borderSubtle,
           ),
-        ],
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? activeColor : GtdColors.textSecondary,
+          ),
+        ),
       ),
     );
   }
