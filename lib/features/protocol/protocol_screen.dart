@@ -26,9 +26,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: GtdColors.surface,
+      backgroundColor: GtdColors.surfaceElevated,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         side: BorderSide(color: GtdColors.borderStrong),
       ),
       builder: (ctx) {
@@ -36,23 +36,18 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           builder: (ctx, setSheet) {
             return Padding(
               padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
+                left: 22,
+                right: 22,
                 top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'YENİ DİSİPLİN GÖREVİ',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                      color: GtdColors.textPrimary,
-                    ),
+                    style: GtdText.label(color: GtdColors.accent),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -73,18 +68,18 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         onTap: () => setSheet(() => category = cat),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
+                            horizontal: 13,
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
                             color: selected
                                 ? GtdColors.textPrimary
-                                : GtdColors.surfaceElevated,
-                            borderRadius: BorderRadius.circular(8),
+                                : GtdColors.surface,
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: selected
                                   ? GtdColors.textPrimary
-                                  : GtdColors.border,
+                                  : GtdColors.borderSubtle,
                             ),
                           ),
                           child: Text(
@@ -120,13 +115,13 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? GtdColors.gold.withValues(alpha: 0.16)
-                                    : GtdColors.surfaceElevated,
-                                borderRadius: BorderRadius.circular(8),
+                                    ? GtdColors.accentSoft
+                                    : GtdColors.surface,
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: selected
-                                      ? GtdColors.gold
-                                      : GtdColors.border,
+                                      ? GtdColors.accent
+                                      : GtdColors.borderSubtle,
                                 ),
                               ),
                               child: Text(
@@ -135,7 +130,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: selected
-                                      ? GtdColors.gold
+                                      ? GtdColors.accent
                                       : GtdColors.textSecondary,
                                 ),
                               ),
@@ -161,7 +156,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: GtdColors.textPrimary,
                         foregroundColor: GtdColors.bg,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
                       ),
                       child: const Text(
                         'PROTOKOLE EKLE',
@@ -192,36 +191,21 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     String two(int n) => n.toString().padLeft(2, '0');
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
         // Deep Work Timer Card
         GtdCard(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(22),
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'DERİN ODAK ZAMANLAYICI',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      color: GtdColors.textSecondary,
-                    ),
-                  ),
-                  Text(
-                    'Bugün: ${c.focusMinutesToday} dk',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: GtdColors.blue,
-                    ),
-                  ),
-                ],
+              GtdSectionHeader(
+                title: 'DERİN ODAK',
+                trailing: Text(
+                  'Bugün ${c.focusMinutesToday} dk',
+                  style: GtdText.mono(size: 12, color: GtdColors.accent),
+                ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Row(
                 children: [25, 50, 90].map((m) {
                   final selected = c.focusPresetMinutes == m;
@@ -230,7 +214,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: GestureDetector(
                         onTap: () => c.setFocusPreset(m),
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
@@ -241,7 +226,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                             border: Border.all(
                               color: selected
                                   ? GtdColors.textPrimary
-                                  : GtdColors.border,
+                                  : GtdColors.borderSubtle,
                             ),
                           ),
                           child: Text(
@@ -260,40 +245,34 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
               StreakRing(
-                size: 172,
+                size: 184,
                 progress: focusProgress.clamp(0.0, 1.0),
-                startColor: GtdColors.blue,
-                endColor: GtdColors.emerald,
+                startColor: GtdColors.textPrimary,
+                endColor: GtdColors.accent,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       '${two(mins)}:${two(secs)}',
-                      style: const TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        color: GtdColors.textPrimary,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+                      style: GtdText.display(size: 38, letterSpacing: -1.0),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
                       c.isFocusRunning ? 'AKTİF' : 'HAZIR',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.5,
+                      style: GtdText.label(
+                        size: 10,
                         color: c.isFocusRunning
-                            ? GtdColors.emerald
+                            ? GtdColors.accent
                             : GtdColors.textMuted,
+                        letterSpacing: 2.0,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               Row(
                 children: [
                   Expanded(
@@ -301,8 +280,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       onPressed: c.resetFocusTimer,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: GtdColors.textSecondary,
-                        side: const BorderSide(color: GtdColors.borderStrong),
+                        side: const BorderSide(color: GtdColors.borderSubtle),
                         padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       child: const Text('Sıfırla'),
                     ),
@@ -323,6 +305,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                             ? GtdColors.textPrimary
                             : GtdColors.bg,
                         padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
                       ),
                       child: Text(
                         c.isFocusRunning ? 'DURAKLAT' : 'ODAĞI BAŞLAT',
@@ -335,44 +321,32 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
 
         // Tasks Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'GÜNLÜK PROTOKOL GÖREVLERİ',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.5,
-                color: GtdColors.textSecondary,
+        GtdSectionHeader(
+          title: 'GÜNLÜK PROTOKOL',
+          trailing: InkWell(
+            onTap: _openAddTaskSheet,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: GtdColors.textPrimary,
+                borderRadius: BorderRadius.circular(10),
               ),
-            ),
-            InkWell(
-              onTap: _openAddTaskSheet,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                decoration: BoxDecoration(
-                  color: GtdColors.textPrimary,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  '+ Görev Ekle',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: GtdColors.bg,
-                  ),
+              child: const Text(
+                '+ Görev Ekle',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: GtdColors.bg,
                 ),
               ),
             ),
-          ],
+          ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
 
         // Filter chips
         SingleChildScrollView(
@@ -384,14 +358,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
 
         // Task list
         GtdCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: tasks.isEmpty
               ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
+                  padding: EdgeInsets.symmetric(vertical: 26),
                   child: Center(
                     child: Text(
                       'Bu kategoride görev yok.',
@@ -409,18 +383,34 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         HapticFeedback.selectionClick();
                         c.toggleTask(task.id);
                       },
+                      borderRadius: BorderRadius.circular(10),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
                         child: Row(
                           children: [
-                            Icon(
-                              task.isDone
-                                  ? Icons.check_circle_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              size: 20,
-                              color: task.isDone
-                                  ? GtdColors.emerald
-                                  : GtdColors.textMuted,
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              width: 21,
+                              height: 21,
+                              decoration: BoxDecoration(
+                                color: task.isDone
+                                    ? GtdColors.accent
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: task.isDone
+                                      ? GtdColors.accent
+                                      : GtdColors.borderStrong,
+                                  width: 1.4,
+                                ),
+                              ),
+                              child: task.isDone
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      size: 14,
+                                      color: GtdColors.bg,
+                                    )
+                                  : null,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -441,7 +431,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${task.category.label} • +${task.xp} XP',
+                                    '${task.category.label} · +${task.xp} XP',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: GtdColors.textMuted,
@@ -454,7 +444,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                               onPressed: () => c.deleteTask(task.id),
                               icon: const Icon(
                                 Icons.close_rounded,
-                                size: 17,
+                                size: 16,
                                 color: GtdColors.textMuted,
                               ),
                               visualDensity: VisualDensity.compact,
@@ -477,12 +467,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       child: GestureDetector(
         onTap: () => setState(() => _selectedCategory = category),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             color: selected ? GtdColors.textPrimary : GtdColors.surface,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? GtdColors.textPrimary : GtdColors.border,
+              color: selected ? GtdColors.textPrimary : GtdColors.borderSubtle,
             ),
           ),
           child: Text(
