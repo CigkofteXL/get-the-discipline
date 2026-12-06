@@ -2,11 +2,13 @@
 
 Offline-first, gizlilik odaklı ve modüler **disiplin + PMO bırakma** Flutter uygulaması.
 
-## Özellikler (v1 Çekirdek)
-- **Panel (`dashboard`):** Canlı temiz süre sayacı, kilometre taşı ilerleme halkası, günlük yemin, bozulma analiz kaydı ve kişisel manifesto.
-- **Protokol (`protocol`):** Kategorili günlük disiplin görevleri (gece yarısı otomatik yenilenir) ve 25 / 50 / 90 dk Derin Odak zamanlayıcısı.
-- **Kriz Modu (`panic`):** 4-4-4-4 animasyonlu kutu nefes egzersizi, kişisel manifesto hatırlatması ve anlık fiziksel aksiyon listesi.
-- **Analiz & Kalkan (`shield`):** Tetikleyici analizi, sıfırlama geçmişi, kilometre taşları, tek tıkla kopyalanabilir ücretsiz DNS adresleri ve Linux `/etc/hosts` dışa aktarımı.
+## Özellikler (v1)
+- **İlk Kurulum (`onboarding`):** 3 adımlı hızlı kurulum (başlangıç tarihi taşıma, ana tetikleyiciler ve tek cümlelik kişisel yemin).
+- **Panel (`dashboard`):** Obsidyen zemin üzerinde kutusuz hero temiz süre sayacı, kilometre taşı ilerleme halkası, özet şeridi, günlük tek dokunuş kontrolü (`Temiz / Zorlandım / Bozdum`) ve kişisel manifesto.
+- **Takvim (`calendar`):** Aylık zincir takvimi, gün bazlı durum işaretleme ve son 28 günlük tutarlılık ısı haritası (heatmap).
+- **Protokol (`protocol`):** 25 / 50 / 90 dk Derin Odak zamanlayıcısı ve gece yarısı otomatik yenilenen kategorili günlük disiplin görevleri.
+- **Kriz Modu (`panic`):** 4-4-4-4 animasyonlu kutu nefes egzersizi, kendi yazdığın bırakma sebeplerini sırayla gösteren hatırlatma kartı ve fiziksel aksiyon listesi.
+- **Kalkan & Analiz (`shield`):** Kişisel bırakma sebepleri, tek tıkla kopyalanabilir ücretsiz DNS adresleri, özel domain listesi + Linux `/etc/hosts` dışa aktarımı, tetikleyici analizi, kilometre taşları ve sıfırlama geçmişi.
 - **Kalıcı Yerel Kayıt (`storage`):** Tüm veriler `shared_preferences` ile tamamen cihaz içinde saklanır.
 
 ## Klasör Yapısı
@@ -19,9 +21,11 @@ lib/
 │   ├── storage/local_storage.dart
 │   └── theme/app_theme.dart
 └── features/
+    ├── calendar/calendar_screen.dart
     ├── dashboard/
     │   ├── dashboard_screen.dart
     │   └── widgets/streak_ring.dart
+    ├── onboarding/onboarding_screen.dart
     ├── panic/panic_screen.dart
     ├── protocol/protocol_screen.dart
     ├── shell/main_shell.dart
@@ -30,11 +34,9 @@ lib/
 
 ## Kurulum ve Çalıştırma (Fedora Linux / Android)
 
-Repoda platform klasörleri (`linux/`, `android/` vb.) şişkinlik yapmaması için tutulmaz. Klonladıktan sonra tek komutla oluşturabilirsin:
-
 ```bash
 cd get-the-discipline
-flutter create . --project-name get_the_discipline
+flutter create --platforms=linux,android --project-name get_the_discipline .
 flutter pub get
 flutter run -d linux
 ```
