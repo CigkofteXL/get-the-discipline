@@ -1,9 +1,13 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
+import '../calendar/calendar_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../onboarding/onboarding_screen.dart';
 import '../panic/panic_screen.dart';
 import '../protocol/protocol_screen.dart';
 import '../shield/shield_screen.dart';
@@ -24,7 +28,10 @@ class _MainShellState extends State<MainShell> {
     HapticFeedback.heavyImpact();
     final conquered = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => PanicScreen(manifesto: widget.controller.manifesto),
+        builder: (_) => PanicScreen(
+          manifesto: widget.controller.manifesto,
+          reasons: widget.controller.reasons,
+        ),
       ),
     );
     if (conquered == true && mounted) {
@@ -48,37 +55,48 @@ class _MainShellState extends State<MainShell> {
           return const Scaffold(
             backgroundColor: GtdColors.bg,
             body: Center(
-              child: CircularProgressIndicator(color: GtdColors.gold),
+              child: CircularProgressIndicator(
+                color: GtdColors.accent,
+                strokeWidth: 2,
+              ),
             ),
           );
+        }
+
+        if (!widget.controller.onboardingCompleted) {
+          return OnboardingScreen(controller: widget.controller);
         }
 
         final pages = [
           DashboardScreen(
             controller: widget.controller,
-            onOpenProtocolTab: () => setState(() => _selectedIndex = 1),
+            onOpenProtocolTab: () => setState(() => _selectedIndex = 2),
+            onOpenCalendarTab: () => setState(() => _selectedIndex = 1),
           ),
+          CalendarScreen(controller: widget.controller),
           ProtocolScreen(controller: widget.controller),
           ShieldScreen(controller: widget.controller),
         ];
 
         return Scaffold(
+          backgroundColor: GtdColors.bg,
+          extendBody: true,
           appBar: AppBar(
-            titleSpacing: 18,
+            titleSpacing: 20,
             title: Row(
               children: [
                 Container(
-                  width: 28,
-                  height: 28,
+                  width: 26,
+                  height: 26,
                   decoration: BoxDecoration(
                     color: GtdColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: GtdColors.borderStrong),
+                    border: Border.all(color: GtdColors.borderSubtle),
                   ),
                   child: const Icon(
                     Icons.shield_rounded,
-                    size: 16,
-                    color: GtdColors.gold,
+                    size: 14,
+                    color: GtdColors.accent,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -92,20 +110,20 @@ class _MainShellState extends State<MainShell> {
             ),
             actions: [
               Padding(
-                padding: const EdgeInsets.only(right: 16),
+                padding: const EdgeInsets.only(right: 18),
                 child: InkWell(
                   onTap: _openPanicMode,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: GtdColors.danger.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
+                      color: GtdColors.dangerSoft,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: GtdColors.danger.withValues(alpha: 0.7),
+                        color: GtdColors.danger.withValues(alpha: 0.55),
                       ),
                     ),
                     child: const Row(
@@ -113,16 +131,16 @@ class _MainShellState extends State<MainShell> {
                       children: [
                         Icon(
                           Icons.warning_amber_rounded,
-                          size: 14,
+                          size: 13,
                           color: GtdColors.danger,
                         ),
-                        SizedBox(width: 6),
+                        SizedBox(width: 5),
                         Text(
-                          'KRİZ MODU',
+                          'KRİZ',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
+                            letterSpacing: 1.2,
                             color: GtdColors.danger,
                           ),
                         ),
@@ -133,108 +151,152 @@ class _MainShellState extends State<MainShell> {
               ),
             ],
           ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 540),
-                child: IndexedStack(
-                  index: _selectedIndex,
-                  children: pages,
+          body: Stack(
+            children: [
+              // Subtle top ambient light
+              Positioned(
+                top: -140,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      width: 340,
+                      height: 340,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            GtdColors.accent.withValues(alpha: 0.08),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              SafeArea(
+                bottom: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: IndexedStack(
+                      index: _selectedIndex,
+                      children: pages,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _buildFloatingNav(),
+              ),
+            ],
           ),
-          bottomNavigationBar: _buildBottomNav(),
         );
       },
     );
   }
 
-  Widget _buildBottomNav() {
+  Widget _buildFloatingNav() {
     const items = [
       (icon: Icons.shield_outlined, active: Icons.shield_rounded, label: 'Panel'),
       (
-        icon: Icons.check_circle_outline,
-        active: Icons.check_circle,
+        icon: Icons.calendar_month_outlined,
+        active: Icons.calendar_month_rounded,
+        label: 'Takvim'
+      ),
+      (
+        icon: Icons.check_circle_outline_rounded,
+        active: Icons.check_circle_rounded,
         label: 'Protokol'
       ),
       (
-        icon: Icons.analytics_outlined,
-        active: Icons.analytics_rounded,
-        label: 'Analiz & Kalkan'
+        icon: Icons.tune_rounded,
+        active: Icons.tune_rounded,
+        label: 'Kalkan'
       ),
     ];
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: GtdColors.surface,
-        border: Border(top: BorderSide(color: GtdColors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: List.generate(items.length, (i) {
-                  final selected = i == _selectedIndex;
-                  final item = items[i];
-                  return Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _selectedIndex = i);
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? GtdColors.surfaceHighlight
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: selected
-                                ? GtdColors.borderStrong
-                                : Colors.transparent,
+    return SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GtdColors.surfaceElevated.withValues(alpha: 0.86),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: GtdColors.borderTopLit, width: 0.8),
+                  ),
+                  child: Row(
+                    children: List.generate(items.length, (i) {
+                      final selected = i == _selectedIndex;
+                      final item = items[i];
+                      return Expanded(
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedIndex = i);
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? GtdColors.surfaceHighlight
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  selected ? item.active : item.icon,
+                                  size: 20,
+                                  color: selected
+                                      ? GtdColors.accent
+                                      : GtdColors.textMuted,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    letterSpacing: 0.3,
+                                    color: selected
+                                        ? GtdColors.textPrimary
+                                        : GtdColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              selected ? item.active : item.icon,
-                              size: 20,
-                              color: selected
-                                  ? GtdColors.textPrimary
-                                  : GtdColors.textMuted,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                letterSpacing: 0.3,
-                                color: selected
-                                    ? GtdColors.textPrimary
-                                    : GtdColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
+                      );
+                    }),
+                  ),
+                ),
               ),
             ),
           ),
