@@ -22,12 +22,16 @@ class GtdController extends ChangeNotifier {
   Timer? _focusTimer;
 
   bool get initialized => _initialized;
+  bool get onboardingCompleted => _data.onboardingCompleted;
   Duration get elapsed => _elapsed;
   Duration get bestStreak => Duration(seconds: _data.bestStreakSeconds);
   int get disciplineXp => _data.disciplineXp;
   int get urgesConquered => _data.urgesConquered;
   int get focusMinutesToday => _data.focusMinutesToday;
   String get manifesto => _data.manifesto;
+  List<String> get primaryTriggers => List.unmodifiable(_data.primaryTriggers);
+  List<String> get reasons => List.unmodifiable(_data.reasons);
+  Map<String, DayStatus> get dayLogs => Map.unmodifiable(_data.dayLogs);
   List<DisciplineTask> get tasks => List.unmodifiable(_data.tasks);
   List<RelapseEntry> get relapses => List.unmodifiable(_data.relapses);
   List<String> get blockedDomains => List.unmodifiable(_data.blockedDomains);
@@ -38,6 +42,30 @@ class GtdController extends ChangeNotifier {
 
   bool get isDailyPledgeLocked =>
       _data.pledgeDayKey == GtdSnapshot.dayKeyOf(DateTime.now());
+
+  DayStatus? get todayStatus =>
+      _data.dayLogs[GtdSnapshot.dayKeyOf(DateTime.now())];
+
+  DayStatus? statusForDate(DateTime date) =>
+      _data.dayLogs[GtdSnapshot.dayKeyOf(date)];
+
+  int cleanDaysInMonth(int year, int month) {
+    int count = 0;
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    for (int d = 1; d <= daysInMonth; d++) {
+      final status = statusForDate(DateTime(year, month, d));
+      if (status == DayStatus.clean || status == DayStatus.tough) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  int totalLoggedCleanDays() {
+    return _data.dayLogs.values
+        .where((s) => s == DayStatus.clean || s == DayStatus.tough)
+        .length;
+  }
 
   Milestone get currentRank {
     Milestone current = const Milestone(
@@ -113,6 +141,68 @@ class GtdController extends ChangeNotifier {
 
   Future<void> _persist() => _storage.save(_data);
 
+  void completeOnboarding({
+    required DateTime streakStart,
+    required List<String> triggers,
+    required String manifesto,
+  }) {
+    final now = DateTime.now();
+    _data.onboardingCompleted = true;
+    _data.streakStart = streakStart.isAfter(now) ? now : streakStart;
+    _data.primaryTriggers = triggers.isEmpty ? ['Gece Geç Saat'] : triggers;
+
+    final cleanManifesto = manifesto.trim();
+    if (cleanManifesto.isNotEmpty) {
+      _data.manifesto = cleanManifesto;
+      if (!_data.reasons.contains(cleanManifesto)) {
+        _data.reasons.insert(0, cleanManifesto);
+      }
+    }
+
+    // Backfill calendar clean days from streakStart up to yesterday
+    final startDay = DateTime(
+      _data.streakStart.year,
+      _data.streakStart.month,
+      _data.streakStart.day,
+    );
+    final today = DateTime(now.year, now.month, now.day);
+    final totalDays = today.difference(startDay).inDays.clamp(0, 365);
+    for (int i = 0; i < totalDays; i++) {
+      final d = startDay.add(Duration(days: i));
+      final key = GtdSnapshot.dayKeyOf(d);
+      _data.dayLogs.putIfAbsent(key, () => DayStatus.clean);
+    }
+
+    _syncElapsed(persistIfBest: false);
+    if (_elapsed.inSeconds > _data.bestStreakSeconds) {
+      _data.bestStreakSeconds = _elapsed.inSeconds;
+    }
+    _persist();
+    notifyListeners();
+  }
+
+  void reopenOnboarding() {
+    _data.onboardingCompleted = false;
+    _persist();
+    notifyListeners();
+  }
+
+  void setDayStatus(DateTime date, DayStatus? status) {
+    final key = GtdSnapshot.dayKeyOf(date);
+    final prev = _data.dayLogs[key];
+    if (status == null) {
+      _data.dayLogs.remove(key);
+    } else {
+      _data.dayLogs[key] = status;
+      if (prev == null &&
+          (status == DayStatus.clean || status == DayStatus.tough)) {
+        _data.disciplineXp += 15;
+      }
+    }
+    _persist();
+    notifyListeners();
+  }
+
   void lockDailyPledge() {
     if (isDailyPledgeLocked) return;
     _data.pledgeDayKey = GtdSnapshot.dayKeyOf(DateTime.now());
@@ -144,6 +234,7 @@ class GtdController extends ChangeNotifier {
         lostStreakDays: _elapsed.inDays,
       ),
     );
+    _data.dayLogs[GtdSnapshot.dayKeyOf(now)] = DayStatus.relapse;
     _data.streakStart = now;
     _elapsed = Duration.zero;
     _persist();
@@ -154,6 +245,20 @@ class GtdController extends ChangeNotifier {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return;
     _data.manifesto = trimmed;
+    _persist();
+    notifyListeners();
+  }
+
+  void addReason(String reason) {
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty || _data.reasons.contains(trimmed)) return;
+    _data.reasons.insert(0, trimmed);
+    _persist();
+    notifyListeners();
+  }
+
+  void removeReason(String reason) {
+    _data.reasons.remove(reason);
     _persist();
     notifyListeners();
   }
