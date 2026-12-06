@@ -1,0 +1,300 @@
+import 'package:flutter/material.dart';
+
+enum TaskCategory { beden, zihin, calisma, irade }
+
+extension TaskCategoryExt on TaskCategory {
+  String get label {
+    switch (this) {
+      case TaskCategory.beden:
+        return 'Beden';
+      case TaskCategory.zihin:
+        return 'Zihin';
+      case TaskCategory.calisma:
+        return 'İş / Ders';
+      case TaskCategory.irade:
+        return 'İrade';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case TaskCategory.beden:
+        return Icons.fitness_center_rounded;
+      case TaskCategory.zihin:
+        return Icons.psychology_outlined;
+      case TaskCategory.calisma:
+        return Icons.bolt_rounded;
+      case TaskCategory.irade:
+        return Icons.shield_outlined;
+    }
+  }
+}
+
+class DisciplineTask {
+  DisciplineTask({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.xp,
+    this.isDone = false,
+  });
+
+  final String id;
+  final String title;
+  final TaskCategory category;
+  final int xp;
+  bool isDone;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'category': category.name,
+        'xp': xp,
+        'isDone': isDone,
+      };
+
+  factory DisciplineTask.fromJson(Map<String, dynamic> json) {
+    final catName = json['category'] as String? ?? 'irade';
+    final category = TaskCategory.values.firstWhere(
+      (c) => c.name == catName,
+      orElse: () => TaskCategory.irade,
+    );
+    return DisciplineTask(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      category: category,
+      xp: (json['xp'] as num?)?.toInt() ?? 20,
+      isDone: json['isDone'] as bool? ?? false,
+    );
+  }
+}
+
+class RelapseEntry {
+  RelapseEntry({
+    required this.date,
+    required this.trigger,
+    required this.intensity,
+    required this.note,
+    required this.lostStreakDays,
+  });
+
+  final DateTime date;
+  final String trigger;
+  final int intensity;
+  final String note;
+  final int lostStreakDays;
+
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'trigger': trigger,
+        'intensity': intensity,
+        'note': note,
+        'lostStreakDays': lostStreakDays,
+      };
+
+  factory RelapseEntry.fromJson(Map<String, dynamic> json) {
+    return RelapseEntry(
+      date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+      trigger: json['trigger'] as String? ?? 'Diğer',
+      intensity: (json['intensity'] as num?)?.toInt() ?? 3,
+      note: json['note'] as String? ?? '',
+      lostStreakDays: (json['lostStreakDays'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class Milestone {
+  const Milestone({
+    required this.days,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final int days;
+  final String title;
+  final String subtitle;
+}
+
+class DnsProvider {
+  const DnsProvider({
+    required this.name,
+    required this.privateDnsHost,
+    required this.ipv4,
+    required this.description,
+  });
+
+  final String name;
+  final String privateDnsHost;
+  final String ipv4;
+  final String description;
+}
+
+const List<Milestone> kMilestones = [
+  Milestone(days: 1, title: 'İLK ADIM', subtitle: 'İlk 24 saat tamamlandı.'),
+  Milestone(days: 3, title: 'KIVILCIM', subtitle: 'İlk direnç eşiği aşıldı.'),
+  Milestone(days: 7, title: 'ÇELİK HAFTA', subtitle: 'Bir tam hafta tam kontrol.'),
+  Milestone(days: 14, title: 'DİRENÇ', subtitle: 'Dürtü döngüsü kırılıyor.'),
+  Milestone(days: 30, title: 'DEMİR İRADE', subtitle: 'Yeni alışkanlık yerleşiyor.'),
+  Milestone(days: 60, title: 'BERRAKLIK', subtitle: 'Odak ve enerji yükseliyor.'),
+  Milestone(days: 90, title: 'YENİDEN DOĞUŞ', subtitle: '90 günlük tam reset.'),
+  Milestone(days: 180, title: 'USTALIK', subtitle: 'Disiplin kimliğin parçası.'),
+  Milestone(days: 365, title: 'EFSANE', subtitle: 'Bir yıl kesintisiz hakimiyet.'),
+];
+
+const List<String> kTriggers = [
+  'Gece Geç Saat',
+  'Stres',
+  'Yalnızlık',
+  'Sosyal Medya',
+  'Can Sıkıntısı',
+  'Yorgunluk',
+];
+
+const List<DnsProvider> kDnsProviders = [
+  DnsProvider(
+    name: 'Cloudflare Family (Önerilen)',
+    privateDnsHost: 'family.cloudflare-dns.com',
+    ipv4: '1.1.1.3 / 1.0.0.3',
+    description: 'Yetişkin içerik ve zararlı yazılımları çok hızlı engeller.',
+  ),
+  DnsProvider(
+    name: 'CleanBrowsing Adult Filter',
+    privateDnsHost: 'adult-filter-dns.cleanbrowsing.org',
+    ipv4: '185.228.168.10',
+    description: 'Yetişkin siteleri, proxy ve güvenli olmayan aramaları engeller.',
+  ),
+  DnsProvider(
+    name: 'AdGuard Family Protection',
+    privateDnsHost: 'family.adguard-dns.com',
+    ipv4: '94.140.14.15',
+    description: 'Yetişkin içerik, reklam ve takipçileri tek adreste engeller.',
+  ),
+  DnsProvider(
+    name: 'OpenDNS FamilyShield',
+    privateDnsHost: 'doh.familyshield.opendns.com',
+    ipv4: '208.67.222.123',
+    description: 'Modem ve masaüstü için kararlı aile koruması.',
+  ),
+];
+
+class GtdSnapshot {
+  GtdSnapshot({
+    required this.streakStart,
+    required this.bestStreakSeconds,
+    required this.disciplineXp,
+    required this.urgesConquered,
+    required this.focusMinutesToday,
+    required this.lastActiveDayKey,
+    required this.pledgeDayKey,
+    required this.manifesto,
+    required this.tasks,
+    required this.relapses,
+    required this.blockedDomains,
+  });
+
+  DateTime streakStart;
+  int bestStreakSeconds;
+  int disciplineXp;
+  int urgesConquered;
+  int focusMinutesToday;
+  String lastActiveDayKey;
+  String pledgeDayKey;
+  String manifesto;
+  List<DisciplineTask> tasks;
+  List<RelapseEntry> relapses;
+  List<String> blockedDomains;
+
+  static String dayKeyOf(DateTime dt) => '${dt.year}-${dt.month}-${dt.day}';
+
+  factory GtdSnapshot.initial() {
+    final now = DateTime.now();
+    return GtdSnapshot(
+      streakStart: now,
+      bestStreakSeconds: 0,
+      disciplineXp: 0,
+      urgesConquered: 0,
+      focusMinutesToday: 0,
+      lastActiveDayKey: dayKeyOf(now),
+      pledgeDayKey: '',
+      manifesto:
+          'Anlık hazlar için geleceğimi ve özsaygımı satmayacağım. '
+          'Zihnime, vaktüme ve bedenime tam hakimiyet kuruyorum.',
+      tasks: [
+        DisciplineTask(
+          id: 't1',
+          title: 'Sabah telefonu eline almadan yataktan kalk',
+          category: TaskCategory.irade,
+          xp: 25,
+        ),
+        DisciplineTask(
+          id: 't2',
+          title: 'Antrenman / fiziksel egzersiz yap',
+          category: TaskCategory.beden,
+          xp: 30,
+        ),
+        DisciplineTask(
+          id: 't3',
+          title: 'En az 2 saat derin odaklanma bloğu',
+          category: TaskCategory.calisma,
+          xp: 35,
+        ),
+        DisciplineTask(
+          id: 't4',
+          title: 'Gece 23:30 sonrası telefonu odadan çıkar',
+          category: TaskCategory.irade,
+          xp: 25,
+        ),
+      ],
+      relapses: [],
+      blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'streakStart': streakStart.toIso8601String(),
+        'bestStreakSeconds': bestStreakSeconds,
+        'disciplineXp': disciplineXp,
+        'urgesConquered': urgesConquered,
+        'focusMinutesToday': focusMinutesToday,
+        'lastActiveDayKey': lastActiveDayKey,
+        'pledgeDayKey': pledgeDayKey,
+        'manifesto': manifesto,
+        'tasks': tasks.map((t) => t.toJson()).toList(),
+        'relapses': relapses.map((r) => r.toJson()).toList(),
+        'blockedDomains': blockedDomains,
+      };
+
+  factory GtdSnapshot.fromJson(Map<String, dynamic> json) {
+    final fallback = GtdSnapshot.initial();
+    final rawTasks = json['tasks'] as List<dynamic>?;
+    final rawRelapses = json['relapses'] as List<dynamic>?;
+    final rawDomains = json['blockedDomains'] as List<dynamic>?;
+
+    return GtdSnapshot(
+      streakStart:
+          DateTime.tryParse(json['streakStart'] as String? ?? '') ?? fallback.streakStart,
+      bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
+      disciplineXp: (json['disciplineXp'] as num?)?.toInt() ?? 0,
+      urgesConquered: (json['urgesConquered'] as num?)?.toInt() ?? 0,
+      focusMinutesToday: (json['focusMinutesToday'] as num?)?.toInt() ?? 0,
+      lastActiveDayKey: json['lastActiveDayKey'] as String? ?? fallback.lastActiveDayKey,
+      pledgeDayKey: json['pledgeDayKey'] as String? ?? '',
+      manifesto: json['manifesto'] as String? ?? fallback.manifesto,
+      tasks: rawTasks == null
+          ? fallback.tasks
+          : rawTasks
+              .whereType<Map<String, dynamic>>()
+              .map(DisciplineTask.fromJson)
+              .toList(),
+      relapses: rawRelapses == null
+          ? []
+          : rawRelapses
+              .whereType<Map<String, dynamic>>()
+              .map(RelapseEntry.fromJson)
+              .toList(),
+      blockedDomains: rawDomains == null
+          ? fallback.blockedDomains
+          : rawDomains.map((e) => e.toString()).toList(),
+    );
+  }
+}
