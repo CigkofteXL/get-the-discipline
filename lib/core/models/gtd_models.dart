@@ -30,6 +30,21 @@ extension TaskCategoryExt on TaskCategory {
   }
 }
 
+enum DayStatus { clean, tough, relapse }
+
+extension DayStatusExt on DayStatus {
+  String get label {
+    switch (this) {
+      case DayStatus.clean:
+        return 'Temiz';
+      case DayStatus.tough:
+        return 'Zorlandım';
+      case DayStatus.relapse:
+        return 'Bozdum';
+    }
+  }
+}
+
 class DisciplineTask {
   DisciplineTask({
     required this.id,
@@ -179,6 +194,7 @@ const List<DnsProvider> kDnsProviders = [
 
 class GtdSnapshot {
   GtdSnapshot({
+    required this.onboardingCompleted,
     required this.streakStart,
     required this.bestStreakSeconds,
     required this.disciplineXp,
@@ -187,11 +203,15 @@ class GtdSnapshot {
     required this.lastActiveDayKey,
     required this.pledgeDayKey,
     required this.manifesto,
+    required this.primaryTriggers,
+    required this.reasons,
+    required this.dayLogs,
     required this.tasks,
     required this.relapses,
     required this.blockedDomains,
   });
 
+  bool onboardingCompleted;
   DateTime streakStart;
   int bestStreakSeconds;
   int disciplineXp;
@@ -200,15 +220,23 @@ class GtdSnapshot {
   String lastActiveDayKey;
   String pledgeDayKey;
   String manifesto;
+  List<String> primaryTriggers;
+  List<String> reasons;
+  Map<String, DayStatus> dayLogs;
   List<DisciplineTask> tasks;
   List<RelapseEntry> relapses;
   List<String> blockedDomains;
 
-  static String dayKeyOf(DateTime dt) => '${dt.year}-${dt.month}-${dt.day}';
+  static String dayKeyOf(DateTime dt) {
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '${dt.year}-$m-$d';
+  }
 
   factory GtdSnapshot.initial() {
     final now = DateTime.now();
     return GtdSnapshot(
+      onboardingCompleted: false,
       streakStart: now,
       bestStreakSeconds: 0,
       disciplineXp: 0,
@@ -219,6 +247,11 @@ class GtdSnapshot {
       manifesto:
           'Anlık hazlar için geleceğimi ve özsaygımı satmayacağım. '
           'Zihnime, vaktüme ve bedenime tam hakimiyet kuruyorum.',
+      primaryTriggers: ['Gece Geç Saat', 'Stres'],
+      reasons: [
+        'Zihnimi geri kazanmak, özsaygımı ve geleceğimi korumak.',
+      ],
+      dayLogs: {},
       tasks: [
         DisciplineTask(
           id: 't1',
@@ -251,6 +284,7 @@ class GtdSnapshot {
   }
 
   Map<String, dynamic> toJson() => {
+        'onboardingCompleted': onboardingCompleted,
         'streakStart': streakStart.toIso8601String(),
         'bestStreakSeconds': bestStreakSeconds,
         'disciplineXp': disciplineXp,
@@ -259,6 +293,9 @@ class GtdSnapshot {
         'lastActiveDayKey': lastActiveDayKey,
         'pledgeDayKey': pledgeDayKey,
         'manifesto': manifesto,
+        'primaryTriggers': primaryTriggers,
+        'reasons': reasons,
+        'dayLogs': dayLogs.map((k, v) => MapEntry(k, v.name)),
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'relapses': relapses.map((r) => r.toJson()).toList(),
         'blockedDomains': blockedDomains,
@@ -269,8 +306,23 @@ class GtdSnapshot {
     final rawTasks = json['tasks'] as List<dynamic>?;
     final rawRelapses = json['relapses'] as List<dynamic>?;
     final rawDomains = json['blockedDomains'] as List<dynamic>?;
+    final rawTriggers = json['primaryTriggers'] as List<dynamic>?;
+    final rawReasons = json['reasons'] as List<dynamic>?;
+    final rawLogs = json['dayLogs'] as Map<String, dynamic>?;
+
+    final parsedLogs = <String, DayStatus>{};
+    if (rawLogs != null) {
+      rawLogs.forEach((key, value) {
+        final name = value.toString();
+        final match = DayStatus.values.where((s) => s.name == name);
+        if (match.isNotEmpty) {
+          parsedLogs[key] = match.first;
+        }
+      });
+    }
 
     return GtdSnapshot(
+      onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       streakStart:
           DateTime.tryParse(json['streakStart'] as String? ?? '') ?? fallback.streakStart,
       bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
@@ -280,6 +332,13 @@ class GtdSnapshot {
       lastActiveDayKey: json['lastActiveDayKey'] as String? ?? fallback.lastActiveDayKey,
       pledgeDayKey: json['pledgeDayKey'] as String? ?? '',
       manifesto: json['manifesto'] as String? ?? fallback.manifesto,
+      primaryTriggers: rawTriggers == null
+          ? fallback.primaryTriggers
+          : rawTriggers.map((e) => e.toString()).toList(),
+      reasons: rawReasons == null
+          ? fallback.reasons
+          : rawReasons.map((e) => e.toString()).toList(),
+      dayLogs: parsedLogs,
       tasks: rawTasks == null
           ? fallback.tasks
           : rawTasks
