@@ -10,10 +10,14 @@ class PanicScreen extends StatefulWidget {
     super.key,
     required this.manifesto,
     required this.reasons,
+    this.canRecordUrge = true,
+    this.cooldownMinutesLeft = 0,
   });
 
   final String manifesto;
   final List<String> reasons;
+  final bool canRecordUrge;
+  final int cooldownMinutesLeft;
 
   @override
   State<PanicScreen> createState() => _PanicScreenState();
@@ -22,6 +26,7 @@ class PanicScreen extends StatefulWidget {
 class _PanicScreenState extends State<PanicScreen> {
   int _cycleTick = 0;
   int _reasonIndex = 0;
+  bool _submitted = false;
   Timer? _breathTimer;
 
   final List<bool> _completedActions = [false, false, false, false];
@@ -30,7 +35,7 @@ class _PanicScreenState extends State<PanicScreen> {
     'Telefonu bırak ve hemen ayağa kalk.',
     'Yüzünü ve enseni soğuk suyla yıka.',
     'Hemen 20 şınav veya 30 squat çek.',
-    'Yalnız olduğun odadan derhal çık.',
+    'Yalnız olduğun odadan hemen çık.',
   ];
 
   List<String> get _allReminders {
@@ -63,6 +68,12 @@ class _PanicScreenState extends State<PanicScreen> {
     super.dispose();
   }
 
+  void _finish(bool conquered) {
+    if (_submitted) return;
+    _submitted = true;
+    Navigator.of(context).pop(conquered);
+  }
+
   String get _phaseLabel {
     if (_cycleTick < 4) return 'NEFES AL';
     if (_cycleTick < 8) return 'TUT';
@@ -78,14 +89,17 @@ class _PanicScreenState extends State<PanicScreen> {
   Widget build(BuildContext context) {
     final reminders = _allReminders;
     final activeReminder = reminders[_reasonIndex % reminders.length];
+    final buttonText = widget.canRecordUrge
+        ? 'DÜRTÜYÜ YENDİM (+25 XP)'
+        : 'KRİZDEN ÇIK (${widget.cooldownMinutesLeft} DK BEKLEME)';
 
     return Scaffold(
       backgroundColor: GtdColors.bg,
       appBar: AppBar(
-        title: const Text('ACİL MÜDAHALE'),
+        title: const Text('KRİZ MODU'),
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => _finish(false),
         ),
       ),
       body: Stack(
@@ -119,7 +133,6 @@ class _PanicScreenState extends State<PanicScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
                   children: [
-                    // Boxless Breathing Hero
                     Column(
                       children: [
                         const Text(
@@ -189,8 +202,6 @@ class _PanicScreenState extends State<PanicScreen> {
                       ],
                     ),
                     const SizedBox(height: 24),
-
-                    // Cycling Reasons / Manifesto Card
                     GestureDetector(
                       onTap: reminders.length > 1
                           ? () => setState(
@@ -235,7 +246,6 @@ class _PanicScreenState extends State<PanicScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-
                     const GtdSectionHeader(title: 'ŞİMDİ UYGULA'),
                     const SizedBox(height: 10),
                     ...List.generate(_actions.length, (i) {
@@ -293,19 +303,23 @@ class _PanicScreenState extends State<PanicScreen> {
                     }),
                     const SizedBox(height: 14),
                     ElevatedButton(
-                      onPressed: () => Navigator.of(context).pop(true),
+                      onPressed: () => _finish(true),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: GtdColors.textPrimary,
-                        foregroundColor: GtdColors.bg,
+                        backgroundColor: widget.canRecordUrge
+                            ? GtdColors.textPrimary
+                            : GtdColors.surfaceHighlight,
+                        foregroundColor: widget.canRecordUrge
+                            ? GtdColors.bg
+                            : GtdColors.textPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                         elevation: 0,
                       ),
-                      child: const Text(
-                        'DÜRTÜYÜ YENDİM — KONTROL BENDE (+25 XP)',
-                        style: TextStyle(
+                      child: Text(
+                        buttonText,
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.0,
