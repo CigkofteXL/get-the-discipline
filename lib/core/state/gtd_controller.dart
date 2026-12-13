@@ -13,7 +13,9 @@ class GtdController extends ChangeNotifier {
   final LocalStorage _storage;
 
   GtdSnapshot _data = GtdSnapshot.initial();
+  DateTime _now = DateTime.now();
   Duration _elapsed = Duration.zero;
+  int _tickCount = 0;
   Timer? _clockTimer;
   bool _initialized = false;
 
@@ -25,24 +27,53 @@ class GtdController extends ChangeNotifier {
 
   bool get initialized => _initialized;
   bool get onboardingCompleted => _data.onboardingCompleted;
-  DateTime get streakStart => _data.streakStart;
+
+  List<AddictionTracker> get addictions => List.unmodifiable(_data.addictions);
+  AddictionTracker get activeAddiction => _data.activeAddiction;
+  String get activeAddictionId => _data.activeAddiction.id;
+
+  DateTime get streakStart => activeAddiction.streakStart;
   Duration get elapsed => _elapsed;
-  Duration get bestStreak => Duration(seconds: _data.bestStreakSeconds);
+  Duration get bestStreak => Duration(seconds: activeAddiction.bestStreakSeconds);
   int get disciplineXp => _data.disciplineXp;
   int get urgesConquered => _data.urgesConquered;
   int get focusMinutesToday => _data.focusMinutesToday;
   String get manifesto => _data.manifesto;
   List<String> get primaryTriggers => List.unmodifiable(_data.primaryTriggers);
   List<String> get reasons => List.unmodifiable(_data.reasons);
-  Map<String, DayStatus> get dayLogs => Map.unmodifiable(_data.dayLogs);
+  Map<String, DayStatus> get dayLogs => Map.unmodifiable(activeAddiction.dayLogs);
   List<String> get taskCategories => List.unmodifiable(_data.taskCategories);
   List<DisciplineTask> get tasks => List.unmodifiable(_data.tasks);
-  List<RelapseEntry> get relapses => List.unmodifiable(_data.relapses);
+  List<RelapseEntry> get relapses => List.unmodifiable(activeAddiction.relapses);
   List<String> get blockedDomains => List.unmodifiable(_data.blockedDomains);
 
   int get focusPresetMinutes => _focusPresetMinutes;
   int get focusSecondsLeft => _focusSecondsLeft;
   bool get isFocusRunning => _isFocusRunning;
+
+  Duration elapsedFor(AddictionTracker tracker) => tracker.elapsedAt(_now);
+  double savedMoneyFor(AddictionTracker tracker) => tracker.savedMoneyAt(_now);
+  int savedMinutesFor(AddictionTracker tracker) => tracker.savedMinutesAt(_now);
+
+  double get totalSavedMoney {
+    double sum = 0;
+    for (final tracker in _data.addictions) {
+      sum += tracker.savedMoneyAt(_now);
+    }
+    return sum;
+  }
+
+  int get totalSavedMinutes {
+    int sum = 0;
+    for (final tracker in _data.addictions) {
+      sum += tracker.savedMinutesAt(_now);
+    }
+    return sum;
+  }
+
+  bool get hasAnySavingsConfig => _data.addictions.any(
+        (a) => a.dailyMoneyCost > 0 || a.dailyMinutesSpent > 0,
+      );
 
   Duration get urgeCooldownRemaining {
     final last = _data.lastUrgeRecordedAt;
@@ -55,29 +86,17 @@ class GtdController extends ChangeNotifier {
 
   bool get canRecordConqueredUrge => urgeCooldownRemaining == Duration.zero;
 
-  String get formattedBestStreak {
-    final total = _data.bestStreakSeconds;
-    if (total < 60) return '$total sn';
-    final d = total ~/ 86400;
-    final h = (total % 86400) ~/ 3600;
-    final m = (total % 3600) ~/ 60;
-    if (d > 0) {
-      return h > 0 ? '${d}g ${h}s' : '${d} gün';
-    }
-    if (h > 0) {
-      return '${h}s ${m}dk';
-    }
-    return '$m dk';
-  }
+  String get formattedBestStreak =>
+      formatDurationCompact(activeAddiction.bestStreakSeconds);
 
   bool get isDailyPledgeLocked =>
       _data.pledgeDayKey == GtdSnapshot.dayKeyOf(DateTime.now());
 
   DayStatus? get todayStatus =>
-      _data.dayLogs[GtdSnapshot.dayKeyOf(DateTime.now())];
+      activeAddiction.dayLogs[GtdSnapshot.dayKeyOf(DateTime.now())];
 
   DayStatus? statusForDate(DateTime date) =>
-      _data.dayLogs[GtdSnapshot.dayKeyOf(date)];
+      activeAddiction.dayLogs[GtdSnapshot.dayKeyOf(date)];
 
   int cleanDaysInMonth(int year, int month) {
     int count = 0;
@@ -92,7 +111,7 @@ class GtdController extends ChangeNotifier {
   }
 
   int totalLoggedCleanDays() {
-    return _data.dayLogs.values
+    return activeAddiction.dayLogs.values
         .where((s) => s == DayStatus.clean || s == DayStatus.tough)
         .length;
   }
@@ -140,6 +159,7 @@ class GtdController extends ChangeNotifier {
 
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _tickCount += 1;
       _checkDayRollover();
       _syncElapsed(persistIfBest: true);
     });
@@ -153,34 +173,140 @@ class GtdController extends ChangeNotifier {
       }
       _data.focusMinutesToday = 0;
       _data.lastActiveDayKey = todayKey;
-      if (_data.previousStreakDayKey != todayKey) {
-        _data.previousStreakStart = null;
-        _data.previousStreakDayKey = null;
+      for (final tracker in _data.addictions) {
+        if (tracker.previousStreakDayKey != todayKey) {
+          tracker.previousStreakStart = null;
+          tracker.previousStreakDayKey = null;
+        }
       }
       _persist();
     }
   }
 
-  void _updateBestFromElapsed() {
-    if (_elapsed.inSeconds > _data.bestStreakSeconds) {
-      _data.bestStreakSeconds = _elapsed.inSeconds;
+  bool _updateAllBestStreaks(DateTime now) {
+    bool updatedAny = false;
+    for (final tracker in _data.addictions) {
+      final secs = tracker.elapsedAt(now).inSeconds;
+      if (secs > tracker.bestStreakSeconds) {
+        tracker.bestStreakSeconds = secs;
+        updatedAny = true;
+      }
     }
+    return updatedAny;
   }
 
   void _syncElapsed({required bool persistIfBest}) {
-    final diff = DateTime.now().difference(_data.streakStart);
-    _elapsed = diff.isNegative ? Duration.zero : diff;
-    final prevBest = _data.bestStreakSeconds;
-    _updateBestFromElapsed();
-    if (persistIfBest &&
-        _data.bestStreakSeconds > prevBest &&
-        _elapsed.inSeconds % 30 == 0) {
+    _now = DateTime.now();
+    _elapsed = activeAddiction.elapsedAt(_now);
+    final updatedAny = _updateAllBestStreaks(_now);
+    if (persistIfBest && updatedAny && _tickCount % 30 == 0) {
       _persist();
     }
     notifyListeners();
   }
 
+  void _backfillCleanDays(AddictionTracker tracker, DateTime now) {
+    final startDay = DateTime(
+      tracker.streakStart.year,
+      tracker.streakStart.month,
+      tracker.streakStart.day,
+    );
+    final today = DateTime(now.year, now.month, now.day);
+    final totalDays = today.difference(startDay).inDays.clamp(0, 365);
+    for (int i = 0; i < totalDays; i++) {
+      final d = startDay.add(Duration(days: i));
+      final key = GtdSnapshot.dayKeyOf(d);
+      tracker.dayLogs.putIfAbsent(key, () => DayStatus.clean);
+    }
+  }
+
   Future<void> _persist() => _storage.save(_data);
+
+  void selectAddiction(String id) {
+    if (!_data.addictions.any((a) => a.id == id)) return;
+    _data.activeAddictionId = id;
+    _now = DateTime.now();
+    _elapsed = activeAddiction.elapsedAt(_now);
+    _persist();
+    notifyListeners();
+  }
+
+  bool addAddiction({
+    required String name,
+    DateTime? streakStart,
+    double dailyMoneyCost = 0,
+    int dailyMinutesSpent = 0,
+  }) {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return false;
+    final now = DateTime.now();
+    final start = (streakStart == null || streakStart.isAfter(now))
+        ? now
+        : streakStart;
+    final safeMoney = dailyMoneyCost < 0 ? 0.0 : dailyMoneyCost;
+    final safeMinutes = dailyMinutesSpent < 0 ? 0 : dailyMinutesSpent;
+
+    final tracker = AddictionTracker(
+      id: now.microsecondsSinceEpoch.toString(),
+      name: cleanName,
+      streakStart: start,
+      bestStreakSeconds: now.difference(start).inSeconds.clamp(0, 1 << 31),
+      dailyMoneyCost: safeMoney,
+      dailyMinutesSpent: safeMinutes,
+    );
+    _backfillCleanDays(tracker, now);
+    _data.addictions.add(tracker);
+    _data.activeAddictionId = tracker.id;
+    _now = now;
+    _elapsed = tracker.elapsedAt(now);
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  bool updateAddiction({
+    required String id,
+    required String name,
+    DateTime? streakStart,
+    required double dailyMoneyCost,
+    required int dailyMinutesSpent,
+  }) {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return false;
+    final idx = _data.addictions.indexWhere((a) => a.id == id);
+    if (idx == -1) return false;
+    final now = DateTime.now();
+    final tracker = _data.addictions[idx];
+    tracker.name = cleanName;
+    if (streakStart != null) {
+      tracker.streakStart = streakStart.isAfter(now) ? now : streakStart;
+      tracker.previousStreakStart = null;
+      tracker.previousStreakDayKey = null;
+    }
+    tracker.dailyMoneyCost = dailyMoneyCost < 0 ? 0.0 : dailyMoneyCost;
+    tracker.dailyMinutesSpent = dailyMinutesSpent < 0 ? 0 : dailyMinutesSpent;
+    _now = now;
+    _elapsed = activeAddiction.elapsedAt(now);
+    _updateAllBestStreaks(now);
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  bool deleteAddiction(String id) {
+    if (_data.addictions.length <= 1) return false;
+    final before = _data.addictions.length;
+    _data.addictions.removeWhere((a) => a.id == id);
+    if (_data.addictions.length == before) return false;
+    if (!_data.addictions.any((a) => a.id == _data.activeAddictionId)) {
+      _data.activeAddictionId = _data.addictions.first.id;
+    }
+    _now = DateTime.now();
+    _elapsed = activeAddiction.elapsedAt(_now);
+    _persist();
+    notifyListeners();
+    return true;
+  }
 
   void completeOnboarding({
     required DateTime streakStart,
@@ -188,10 +314,11 @@ class GtdController extends ChangeNotifier {
     required String manifesto,
   }) {
     final now = DateTime.now();
+    final tracker = activeAddiction;
     _data.onboardingCompleted = true;
-    _data.streakStart = streakStart.isAfter(now) ? now : streakStart;
-    _data.previousStreakStart = null;
-    _data.previousStreakDayKey = null;
+    tracker.streakStart = streakStart.isAfter(now) ? now : streakStart;
+    tracker.previousStreakStart = null;
+    tracker.previousStreakDayKey = null;
     _data.primaryTriggers = triggers.isEmpty ? ['Gece Geç Saat'] : triggers;
 
     final cleanManifesto = manifesto.trim();
@@ -202,34 +329,22 @@ class GtdController extends ChangeNotifier {
       }
     }
 
-    // Backfill calendar clean days from streakStart up to yesterday
-    final startDay = DateTime(
-      _data.streakStart.year,
-      _data.streakStart.month,
-      _data.streakStart.day,
-    );
-    final today = DateTime(now.year, now.month, now.day);
-    final totalDays = today.difference(startDay).inDays.clamp(0, 365);
-    for (int i = 0; i < totalDays; i++) {
-      final d = startDay.add(Duration(days: i));
-      final key = GtdSnapshot.dayKeyOf(d);
-      _data.dayLogs.putIfAbsent(key, () => DayStatus.clean);
-    }
-
+    _backfillCleanDays(tracker, now);
     _syncElapsed(persistIfBest: false);
-    _updateBestFromElapsed();
+    _updateAllBestStreaks(now);
     _persist();
     notifyListeners();
   }
 
   void updateStreakStart(DateTime newStart) {
     final now = DateTime.now();
-    _data.streakStart = newStart.isAfter(now) ? now : newStart;
-    _data.previousStreakStart = null;
-    _data.previousStreakDayKey = null;
-    final diff = now.difference(_data.streakStart);
-    _elapsed = diff.isNegative ? Duration.zero : diff;
-    _updateBestFromElapsed();
+    final tracker = activeAddiction;
+    tracker.streakStart = newStart.isAfter(now) ? now : newStart;
+    tracker.previousStreakStart = null;
+    tracker.previousStreakDayKey = null;
+    _now = now;
+    _elapsed = tracker.elapsedAt(now);
+    _updateAllBestStreaks(now);
     _persist();
     notifyListeners();
   }
@@ -245,13 +360,14 @@ class GtdController extends ChangeNotifier {
     final now = DateTime.now();
     final todayKey = GtdSnapshot.dayKeyOf(now);
     final key = GtdSnapshot.dayKeyOf(date);
-    final prev = _data.dayLogs[key];
+    final tracker = activeAddiction;
+    final prev = tracker.dayLogs[key];
     bool restoredStreak = false;
 
     if (status == null) {
-      _data.dayLogs.remove(key);
+      tracker.dayLogs.remove(key);
     } else {
-      _data.dayLogs[key] = status;
+      tracker.dayLogs[key] = status;
       if (prev == null &&
           (status == DayStatus.clean || status == DayStatus.tough)) {
         _data.disciplineXp += 15;
@@ -260,29 +376,30 @@ class GtdController extends ChangeNotifier {
 
     if (key == todayKey) {
       if (prev == DayStatus.relapse && status != DayStatus.relapse) {
-        if (_data.previousStreakStart != null &&
-            _data.previousStreakDayKey == todayKey) {
-          _data.streakStart = _data.previousStreakStart!;
-          _data.previousStreakStart = null;
-          _data.previousStreakDayKey = null;
-          final idx = _data.relapses.indexWhere(
+        if (tracker.previousStreakStart != null &&
+            tracker.previousStreakDayKey == todayKey) {
+          tracker.streakStart = tracker.previousStreakStart!;
+          tracker.previousStreakStart = null;
+          tracker.previousStreakDayKey = null;
+          final idx = tracker.relapses.indexWhere(
             (r) => GtdSnapshot.dayKeyOf(r.date) == todayKey,
           );
           if (idx != -1) {
-            _data.relapses.removeAt(idx);
+            tracker.relapses.removeAt(idx);
           }
-          final diff = now.difference(_data.streakStart);
-          _elapsed = diff.isNegative ? Duration.zero : diff;
-          _updateBestFromElapsed();
+          _now = now;
+          _elapsed = tracker.elapsedAt(now);
+          _updateAllBestStreaks(now);
           restoredStreak = true;
         }
       } else if (prev != DayStatus.relapse && status == DayStatus.relapse) {
-        _updateBestFromElapsed();
-        if (_data.previousStreakDayKey != todayKey) {
-          _data.previousStreakStart = _data.streakStart;
-          _data.previousStreakDayKey = todayKey;
+        _updateAllBestStreaks(now);
+        if (tracker.previousStreakDayKey != todayKey) {
+          tracker.previousStreakStart = tracker.streakStart;
+          tracker.previousStreakDayKey = todayKey;
         }
-        _data.streakStart = now;
+        tracker.streakStart = now;
+        _now = now;
         _elapsed = Duration.zero;
       }
     }
@@ -318,16 +435,17 @@ class GtdController extends ChangeNotifier {
   }) {
     final now = DateTime.now();
     final todayKey = GtdSnapshot.dayKeyOf(now);
-    final diff = now.difference(_data.streakStart);
-    _elapsed = diff.isNegative ? Duration.zero : diff;
-    _updateBestFromElapsed();
+    final tracker = activeAddiction;
+    _now = now;
+    _elapsed = tracker.elapsedAt(now);
+    _updateAllBestStreaks(now);
 
-    if (_data.previousStreakDayKey != todayKey) {
-      _data.previousStreakStart = _data.streakStart;
-      _data.previousStreakDayKey = todayKey;
+    if (tracker.previousStreakDayKey != todayKey) {
+      tracker.previousStreakStart = tracker.streakStart;
+      tracker.previousStreakDayKey = todayKey;
     }
 
-    _data.relapses.insert(
+    tracker.relapses.insert(
       0,
       RelapseEntry(
         date: now,
@@ -337,8 +455,8 @@ class GtdController extends ChangeNotifier {
         lostStreakDays: _elapsed.inDays,
       ),
     );
-    _data.dayLogs[todayKey] = DayStatus.relapse;
-    _data.streakStart = now;
+    tracker.dayLogs[todayKey] = DayStatus.relapse;
+    tracker.streakStart = now;
     _elapsed = Duration.zero;
     _persist();
     notifyListeners();
