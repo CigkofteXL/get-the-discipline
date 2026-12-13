@@ -18,9 +18,9 @@ class GtdColors {
   static const Color textSecondary = Color(0xFF8E8E9E);
   static const Color textMuted = Color(0xFF555564);
 
-  // Disciplined single-accent palette: Matte Amber/Gold + Platinum
-  static const Color accent = Color(0xFFD4A359);
-  static const Color accentSoft = Color(0x22D4A359);
+  // Single-accent palette: Vivid Gold (#FFC300) + Platinum
+  static const Color accent = Color(0xFFFFC300);
+  static const Color accentSoft = Color(0x24FFC300);
 
   // Semantic colors (used sparingly)
   static const Color clean = Color(0xFFE5E5EC);
