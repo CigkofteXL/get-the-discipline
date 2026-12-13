@@ -10,18 +10,87 @@ class VpnStatus {
   final int blockedCount;
 }
 
+class InstalledAppInfo {
+  const InstalledAppInfo({required this.name, required this.packageName});
+
+  final String name;
+  final String packageName;
+}
+
+class StrictModeStatus {
+  const StrictModeStatus({
+    required this.enabled,
+    required this.cooldownMinutes,
+    required this.unlockAtMillis,
+    required this.remainingUnlockSeconds,
+    required this.blockSettings,
+    required this.blockedPackages,
+    required this.blockedEvents,
+    required this.deviceAdminActive,
+    required this.accessibilityActive,
+  });
+
+  const StrictModeStatus.initial()
+      : enabled = false,
+        cooldownMinutes = 720,
+        unlockAtMillis = 0,
+        remainingUnlockSeconds = 0,
+        blockSettings = true,
+        blockedPackages = const [],
+        blockedEvents = 0,
+        deviceAdminActive = false,
+        accessibilityActive = false;
+
+  final bool enabled;
+  final int cooldownMinutes;
+  final int unlockAtMillis;
+  final int remainingUnlockSeconds;
+  final bool blockSettings;
+  final List<String> blockedPackages;
+  final int blockedEvents;
+  final bool deviceAdminActive;
+  final bool accessibilityActive;
+
+  bool get isUnlockCountdownActive => enabled && unlockAtMillis > 0;
+  bool get hasAnyPermission => deviceAdminActive || accessibilityActive;
+  bool get hasAllPermissions => deviceAdminActive && accessibilityActive;
+
+  StrictModeStatus copyWith({
+    bool? enabled,
+    int? cooldownMinutes,
+    int? unlockAtMillis,
+    int? remainingUnlockSeconds,
+    bool? blockSettings,
+    List<String>? blockedPackages,
+    int? blockedEvents,
+    bool? deviceAdminActive,
+    bool? accessibilityActive,
+  }) {
+    return StrictModeStatus(
+      enabled: enabled ?? this.enabled,
+      cooldownMinutes: cooldownMinutes ?? this.cooldownMinutes,
+      unlockAtMillis: unlockAtMillis ?? this.unlockAtMillis,
+      remainingUnlockSeconds:
+          remainingUnlockSeconds ?? this.remainingUnlockSeconds,
+      blockSettings: blockSettings ?? this.blockSettings,
+      blockedPackages: blockedPackages ?? this.blockedPackages,
+      blockedEvents: blockedEvents ?? this.blockedEvents,
+      deviceAdminActive: deviceAdminActive ?? this.deviceAdminActive,
+      accessibilityActive: accessibilityActive ?? this.accessibilityActive,
+    );
+  }
+}
+
 class NativeBridge {
   static const MethodChannel _channel = MethodChannel('gtd/native');
 
   bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  Future<bool> startVpn(List<String> domains) async {
+  Future<bool> _invokeBool(String method, [Map<String, dynamic>? args]) async {
     if (!isSupported) return false;
     try {
-      final result = await _channel.invokeMethod<bool>('startVpn', {
-        'domains': domains,
-      });
+      final result = await _channel.invokeMethod<bool>(method, args);
       return result ?? false;
     } on PlatformException {
       return false;
@@ -30,29 +99,13 @@ class NativeBridge {
     }
   }
 
-  Future<bool> stopVpn() async {
-    if (!isSupported) return false;
-    try {
-      final result = await _channel.invokeMethod<bool>('stopVpn');
-      return result ?? false;
-    } on PlatformException {
-      return false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
+  Future<bool> startVpn(List<String> domains) =>
+      _invokeBool('startVpn', {'domains': domains});
+
+  Future<bool> stopVpn() => _invokeBool('stopVpn');
 
   Future<void> updateBlockedDomains(List<String> domains) async {
-    if (!isSupported) return;
-    try {
-      await _channel.invokeMethod<void>('updateBlockedDomains', {
-        'domains': domains,
-      });
-    } on PlatformException {
-      // Ignore on unsupported states
-    } on MissingPluginException {
-      // Ignore in tests or desktop
-    }
+    await _invokeBool('updateBlockedDomains', {'domains': domains});
   }
 
   Future<VpnStatus> getVpnStatus() async {
@@ -77,60 +130,108 @@ class NativeBridge {
     }
   }
 
-  Future<bool> hasNotificationPermission() async {
-    if (!isSupported) return false;
-    try {
-      final result =
-          await _channel.invokeMethod<bool>('hasNotificationPermission');
-      return result ?? false;
-    } on PlatformException {
-      return false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
+  Future<bool> hasNotificationPermission() =>
+      _invokeBool('hasNotificationPermission');
 
-  Future<bool> requestNotificationPermission() async {
-    if (!isSupported) return false;
-    try {
-      final result =
-          await _channel.invokeMethod<bool>('requestNotificationPermission');
-      return result ?? false;
-    } on PlatformException {
-      return false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
+  Future<bool> requestNotificationPermission() =>
+      _invokeBool('requestNotificationPermission');
 
   Future<void> syncReminders(List<Map<String, dynamic>> payload) async {
-    if (!isSupported) return;
-    try {
-      await _channel.invokeMethod<void>('syncReminders', {
-        'remindersJson': jsonEncode(payload),
-      });
-    } on PlatformException {
-      // Ignore on unsupported states
-    } on MissingPluginException {
-      // Ignore in tests or desktop
-    }
+    await _invokeBool('syncReminders', {
+      'remindersJson': jsonEncode(payload),
+    });
   }
 
   Future<bool> sendTestNotification({
     required String title,
     required String body,
-  }) async {
-    if (!isSupported) return false;
-    try {
-      final result = await _channel.invokeMethod<bool>('sendTestNotification', {
+  }) =>
+      _invokeBool('sendTestNotification', {
         'title': title,
         'body': body,
       });
-      return result ?? false;
+
+  // ==================== STRICT MODE ====================
+  Future<StrictModeStatus> getStrictModeStatus() async {
+    if (!isSupported) return const StrictModeStatus.initial();
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'getStrictModeStatus',
+      );
+      if (raw == null) return const StrictModeStatus.initial();
+      final rawPackages = raw['blockedPackages'] as List<dynamic>? ?? const [];
+      return StrictModeStatus(
+        enabled: raw['enabled'] as bool? ?? false,
+        cooldownMinutes: (raw['cooldownMinutes'] as num?)?.toInt() ?? 720,
+        unlockAtMillis: (raw['unlockAtMillis'] as num?)?.toInt() ?? 0,
+        remainingUnlockSeconds:
+            (raw['remainingUnlockSeconds'] as num?)?.toInt() ?? 0,
+        blockSettings: raw['blockSettings'] as bool? ?? true,
+        blockedPackages: rawPackages.map((e) => e.toString()).toList(),
+        blockedEvents: (raw['blockedEvents'] as num?)?.toInt() ?? 0,
+        deviceAdminActive: raw['deviceAdminActive'] as bool? ?? false,
+        accessibilityActive: raw['accessibilityActive'] as bool? ?? false,
+      );
     } on PlatformException {
-      return false;
+      return const StrictModeStatus.initial();
     } on MissingPluginException {
-      return false;
+      return const StrictModeStatus.initial();
+    }
+  }
+
+  Future<bool> requestDeviceAdmin() => _invokeBool('requestDeviceAdmin');
+
+  Future<bool> removeDeviceAdmin() => _invokeBool('removeDeviceAdmin');
+
+  Future<bool> openAccessibilitySettings() =>
+      _invokeBool('openAccessibilitySettings');
+
+  Future<bool> openAppDetailsSettings() =>
+      _invokeBool('openAppDetailsSettings');
+
+  Future<bool> enableStrictMode() => _invokeBool('enableStrictMode');
+
+  Future<bool> requestStrictUnlock() => _invokeBool('requestStrictUnlock');
+
+  Future<bool> cancelStrictUnlock() => _invokeBool('cancelStrictUnlock');
+
+  Future<bool> setStrictCooldown(int minutes) =>
+      _invokeBool('setStrictCooldown', {'minutes': minutes});
+
+  Future<bool> setStrictBlockSettings(bool block) =>
+      _invokeBool('setStrictBlockSettings', {'block': block});
+
+  Future<bool> addBlockedPackage(String packageName) =>
+      _invokeBool('addBlockedPackage', {'package': packageName});
+
+  Future<bool> removeBlockedPackage(String packageName) =>
+      _invokeBool('removeBlockedPackage', {'package': packageName});
+
+  Future<List<InstalledAppInfo>> getInstalledApps() async {
+    if (!isSupported) return const [];
+    try {
+      final raw = await _channel.invokeListMethod<dynamic>('getInstalledApps');
+      if (raw == null) return const [];
+      final list = <InstalledAppInfo>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final name = item['name']?.toString() ?? '';
+          final pkg = item['package']?.toString() ?? '';
+          if (pkg.isNotEmpty) {
+            list.add(
+              InstalledAppInfo(
+                name: name.isNotEmpty ? name : pkg,
+                packageName: pkg,
+              ),
+            );
+          }
+        }
+      }
+      return list;
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
     }
   }
 }
