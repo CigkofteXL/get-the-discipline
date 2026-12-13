@@ -5,6 +5,7 @@ import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/addiction_switcher.dart';
 import '../../core/theme/app_theme.dart';
+import 'strict_mode_card.dart';
 
 class ShieldScreen extends StatefulWidget {
   const ShieldScreen({super.key, required this.controller});
@@ -57,6 +58,13 @@ class _ShieldScreenState extends State<ShieldScreen> {
     }
   }
 
+  void _removeDomain(String domain) {
+    final removed = widget.controller.removeBlockedDomain(domain);
+    if (!removed && widget.controller.isStrictModeLocked) {
+      _toast('Katı Mod kilitliyken engelli site silinemez.');
+    }
+  }
+
   void _addReason() {
     final raw = _reasonController.text.trim();
     if (raw.isEmpty) return;
@@ -79,9 +87,13 @@ class _ShieldScreenState extends State<ShieldScreen> {
     setState(() => _vpnBusy = false);
 
     if (!wasRunning && nowRunning) {
-      _toast('Yerel site engelleyici aktif (${c.blockedDomains.length} alan adı).');
+      _toast(
+        'Yerel site engelleyici aktif (${c.blockedDomains.length} alan adı).',
+      );
     } else if (!wasRunning && !nowRunning) {
       _toast('VPN izni verilmediği için engelleyici başlatılamadı.');
+    } else if (wasRunning && nowRunning) {
+      _toast('Katı Mod kilitliyken yerel site engelleyici kapatılamaz.');
     } else if (wasRunning && !nowRunning) {
       _toast('Yerel site engelleyici kapatıldı.');
     }
@@ -93,11 +105,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
     final ok = await c.toggleReminder(reminder.id, value);
     if (!mounted) return;
     if (!ok && value) {
-      _toast('Bildirim izni verilmedi. Telefon ayarlarından bildirim iznini aç.');
+      _toast(
+        'Bildirim izni verilmedi. Telefon ayarlarından bildirim iznini aç.',
+      );
       return;
     }
     if (value) {
-      _toast('${reminder.label} her gün ${reminder.formattedTime} için ayarlandı.');
+      _toast(
+        '${reminder.label} her gün ${reminder.formattedTime} için ayarlandı.',
+      );
     } else {
       _toast('${reminder.label} kapatıldı.');
     }
@@ -439,6 +455,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
     final reasons = c.reasons;
     final reminders = c.reminders;
     final multi = c.addictions.length > 1;
+    final strictLocked = c.isStrictModeLocked;
 
     final Map<String, int> triggerCounts = {};
     for (final r in relapses) {
@@ -451,6 +468,13 @@ class _ShieldScreenState extends State<ShieldScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
         AddictionSwitcherBar(controller: c),
+
+        // Strict Mode (DeviceAdmin + Accessibility + Cooldown)
+        StrictModeCard(
+          controller: c,
+          onMessage: _toast,
+        ),
+        const SizedBox(height: 16),
 
         // Local Android VPN Site Blocker
         GtdCard(
@@ -474,7 +498,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    c.vpnRunning ? 'AKTİF' : 'KAPALI',
+                    c.vpnRunning
+                        ? (strictLocked ? 'KİLİTLİ' : 'AKTİF')
+                        : 'KAPALI',
                     style: GtdText.label(
                       size: 9.5,
                       color:
@@ -582,9 +608,14 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
               const SizedBox(height: 6),
-              const Text(
-                'Eklediğin siteler (ve alt domainleri) yukarıdaki yerel engelleyici açıkken anında engellenir.',
-                style: TextStyle(fontSize: 11.5, color: GtdColors.textMuted),
+              Text(
+                strictLocked
+                    ? 'Katı Mod kilitli: yeni site ekleyebilirsin ama mevcut siteleri silemezsin.'
+                    : 'Eklediğin siteler (ve alt domainleri) yukarıdaki yerel engelleyici açıkken anında engellenir.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: strictLocked ? GtdColors.accent : GtdColors.textMuted,
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -654,9 +685,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           ),
                           const SizedBox(width: 6),
                           GestureDetector(
-                            onTap: () => c.removeBlockedDomain(d),
-                            child: const Icon(
-                              Icons.close_rounded,
+                            onTap: () => _removeDomain(d),
+                            child: Icon(
+                              strictLocked
+                                  ? Icons.lock_outline_rounded
+                                  : Icons.close_rounded,
                               size: 14,
                               color: GtdColors.textMuted,
                             ),
