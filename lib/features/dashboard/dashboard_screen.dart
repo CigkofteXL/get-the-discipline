@@ -67,12 +67,12 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'BOZULMA KAYDI',
+                      'SIFIRLAMA KAYDI',
                       style: GtdText.label(color: GtdColors.danger),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Tetikleyiciyi not et ve yeniden başla. Yanlışlıkla basarsan bugün içinde aşağıdan tekrar Temiz seçip süreni geri alabilirsin.',
+                      'Suçluluk döngüsüne girme. Tetikleyiciyi seç, notunu al ve yeniden başla.',
                       style: TextStyle(
                         fontSize: 13,
                         color: GtdColors.textSecondary,
@@ -179,7 +179,7 @@ class DashboardScreen extends StatelessWidget {
                               Navigator.of(ctx).pop();
                               _toast(
                                 context,
-                                'Kayıt alındı. Yeni seri başladı.',
+                                'Kayıt alındı. Yeni seri şimdi başladı.',
                               );
                             },
                             style: ElevatedButton.styleFrom(
@@ -209,7 +209,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  void _openManifestoSheet(BuildContext context) {
+  void _openReasonNoteSheet(BuildContext context) {
     String draft = controller.manifesto;
 
     showModalBottomSheet<void>(
@@ -238,7 +238,7 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Kriz anında ekranı açtığında karşına çıkacak ana sözün.',
+                'Kriz anında ekranı açtığında karşına çıkacak ana notun.',
                 style: TextStyle(fontSize: 12, color: GtdColors.textSecondary),
               ),
               const SizedBox(height: 14),
@@ -259,7 +259,7 @@ class DashboardScreen extends StatelessWidget {
                   onPressed: () {
                     controller.updateManifesto(draft);
                     Navigator.of(ctx).pop();
-                    _toast(context, 'Kaydedildi.');
+                    _toast(context, 'Not güncellendi.');
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: GtdColors.textPrimary,
@@ -292,17 +292,22 @@ class DashboardScreen extends StatelessWidget {
     final seconds = elapsed.inSeconds % 60;
     String two(int n) => n.toString().padLeft(2, '0');
 
+    final canRecordUrge = controller.canRecordConqueredUrge;
+    final cooldown = controller.urgeCooldownRemaining;
+    final cdMin = cooldown.inMinutes;
+    final cdSec = cooldown.inSeconds % 60;
+    final cdMinsLeft = (cooldown.inSeconds / 60).ceil();
+
     final tasks = controller.tasks;
     final completed = tasks.where((t) => t.isDone).length;
     final ratio = tasks.isEmpty ? 0.0 : completed / tasks.length;
     final nextM = controller.nextMilestone;
     final todayStatus = controller.todayStatus;
-    final canUrge = controller.canRecordUrge;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 108),
       children: [
-        // ==================== BOXLESS HERO COUNTER ====================
+        // ==================== HERO COUNTER ====================
         Column(
           children: [
             const SizedBox(height: 8),
@@ -366,7 +371,6 @@ class DashboardScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            // Clean dual action buttons
             Row(
               children: [
                 Expanded(
@@ -381,7 +385,7 @@ class DashboardScreen extends StatelessWidget {
                       ),
                     ),
                     child: const Text(
-                      'Bozdum',
+                      'Süreyi Sıfırla',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -393,23 +397,26 @@ class DashboardScreen extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      if (!canUrge) {
+                      if (!canRecordUrge) {
                         _toast(
                           context,
-                          'Spam koruması: ${controller.formattedUrgeCooldown} sonra tekrar kaydedebilirsin.',
+                          'Bekleme süresi aktif. $cdMinsLeft dk sonra tekrar kaydedebilirsin.',
                         );
                         return;
                       }
                       HapticFeedback.mediumImpact();
-                      controller.recordConqueredUrge();
-                      _toast(context, 'Dürtü yenildi. (+25 XP)');
+                      final recorded = controller.recordConqueredUrge();
+                      if (recorded) {
+                        _toast(context, 'Dürtü yenildi. (+25 XP)');
+                      }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: canUrge
+                      backgroundColor: canRecordUrge
                           ? GtdColors.textPrimary
                           : GtdColors.surfaceHighlight,
-                      foregroundColor:
-                          canUrge ? GtdColors.bg : GtdColors.textMuted,
+                      foregroundColor: canRecordUrge
+                          ? GtdColors.bg
+                          : GtdColors.textSecondary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -417,9 +424,9 @@ class DashboardScreen extends StatelessWidget {
                       elevation: 0,
                     ),
                     child: Text(
-                      canUrge
+                      canRecordUrge
                           ? 'Dürtüyü Yendim'
-                          : '${controller.formattedUrgeCooldown} bekle',
+                          : 'Bekle (${two(cdMin)}:${two(cdSec)})',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -433,7 +440,7 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 26),
 
-        // ==================== MINIMAL SUMMARY STRIP ====================
+        // ==================== SUMMARY STRIP ====================
         GtdCard(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
           child: Row(
@@ -500,7 +507,7 @@ class DashboardScreen extends StatelessWidget {
                         _toast(
                           context,
                           restored
-                              ? 'Bugün temiz yapıldı, önceki süren geri yüklendi.'
+                              ? 'Bugün temiz olarak işlendi. Önceki süren geri yüklendi.'
                               : 'Bugün temiz olarak işlendi.',
                         );
                       },
@@ -521,7 +528,7 @@ class DashboardScreen extends StatelessWidget {
                         _toast(
                           context,
                           restored
-                              ? 'Önceki süren geri yüklendi. Zorlandın ama ayakta kaldın.'
+                              ? 'Zorlandın ama ayakta kaldın. Önceki süren geri yüklendi.'
                               : 'Zorlandın ama ayakta kaldın.',
                         );
                       },
@@ -653,7 +660,7 @@ class DashboardScreen extends StatelessWidget {
               GtdSectionHeader(
                 title: 'NEDEN BAŞLADIM?',
                 trailing: InkWell(
-                  onTap: () => _openManifestoSheet(context),
+                  onTap: () => _openReasonNoteSheet(context),
                   child: const Text(
                     'Düzenle',
                     style: TextStyle(
@@ -709,8 +716,10 @@ class _StripStat extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GtdText.display(
-            size: 18,
+            size: 17,
             letterSpacing: -0.3,
             color: accent ? GtdColors.accent : GtdColors.textPrimary,
           ),
