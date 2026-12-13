@@ -1,32 +1,24 @@
-import 'package:flutter/material.dart';
+const List<String> kDefaultTaskCategories = [
+  'Beden',
+  'Zihin',
+  'İş / Ders',
+  'İrade',
+];
 
-enum TaskCategory { beden, zihin, calisma, irade }
-
-extension TaskCategoryExt on TaskCategory {
-  String get label {
-    switch (this) {
-      case TaskCategory.beden:
-        return 'Beden';
-      case TaskCategory.zihin:
-        return 'Zihin';
-      case TaskCategory.calisma:
-        return 'İş / Ders';
-      case TaskCategory.irade:
-        return 'İrade';
-    }
-  }
-
-  IconData get icon {
-    switch (this) {
-      case TaskCategory.beden:
-        return Icons.fitness_center_rounded;
-      case TaskCategory.zihin:
-        return Icons.psychology_outlined;
-      case TaskCategory.calisma:
-        return Icons.bolt_rounded;
-      case TaskCategory.irade:
-        return Icons.shield_outlined;
-    }
+String normalizeTaskCategory(String raw) {
+  switch (raw.trim()) {
+    case 'beden':
+      return 'Beden';
+    case 'zihin':
+      return 'Zihin';
+    case 'calisma':
+      return 'İş / Ders';
+    case 'irade':
+      return 'İrade';
+    case '':
+      return 'İrade';
+    default:
+      return raw.trim();
   }
 }
 
@@ -56,28 +48,24 @@ class DisciplineTask {
 
   final String id;
   final String title;
-  final TaskCategory category;
+  final String category;
   final int xp;
   bool isDone;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
-        'category': category.name,
+        'category': category,
         'xp': xp,
         'isDone': isDone,
       };
 
   factory DisciplineTask.fromJson(Map<String, dynamic> json) {
-    final catName = json['category'] as String? ?? 'irade';
-    final category = TaskCategory.values.firstWhere(
-      (c) => c.name == catName,
-      orElse: () => TaskCategory.irade,
-    );
+    final rawCategory = json['category'] as String? ?? 'İrade';
     return DisciplineTask(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
-      category: category,
+      category: normalizeTaskCategory(rawCategory),
       xp: (json['xp'] as num?)?.toInt() ?? 20,
       isDone: json['isDone'] as bool? ?? false,
     );
@@ -146,14 +134,14 @@ class DnsProvider {
 
 const List<Milestone> kMilestones = [
   Milestone(days: 1, title: 'İLK ADIM', subtitle: 'İlk 24 saat tamamlandı.'),
-  Milestone(days: 3, title: 'KIVILCIM', subtitle: 'İlk direnç eşiği aşıldı.'),
-  Milestone(days: 7, title: 'ÇELİK HAFTA', subtitle: 'Bir tam hafta tam kontrol.'),
-  Milestone(days: 14, title: 'DİRENÇ', subtitle: 'Dürtü döngüsü kırılıyor.'),
-  Milestone(days: 30, title: 'DEMİR İRADE', subtitle: 'Yeni alışkanlık yerleşiyor.'),
-  Milestone(days: 60, title: 'BERRAKLIK', subtitle: 'Odak ve enerji yükseliyor.'),
-  Milestone(days: 90, title: 'YENİDEN DOĞUŞ', subtitle: '90 günlük tam reset.'),
-  Milestone(days: 180, title: 'USTALIK', subtitle: 'Disiplin kimliğin parçası.'),
-  Milestone(days: 365, title: 'EFSANE', subtitle: 'Bir yıl kesintisiz hakimiyet.'),
+  Milestone(days: 3, title: '3. GÜN', subtitle: 'İlk direnç eşiği aşıldı.'),
+  Milestone(days: 7, title: '1 HAFTA', subtitle: 'Bir tam hafta kontrol.'),
+  Milestone(days: 14, title: '2 HAFTA', subtitle: 'Dürtü döngüsü kırılıyor.'),
+  Milestone(days: 30, title: '1 AY', subtitle: 'Yeni alışkanlık yerleşiyor.'),
+  Milestone(days: 60, title: '2 AY', subtitle: 'Odak ve enerji yükseliyor.'),
+  Milestone(days: 90, title: '3 AY', subtitle: '90 günlük temiz seri.'),
+  Milestone(days: 180, title: '6 AY', subtitle: 'Disiplin hayatın parçası.'),
+  Milestone(days: 365, title: '1 YIL', subtitle: 'Bir yıl kesintisiz kontrol.'),
 ];
 
 const List<String> kTriggers = [
@@ -196,6 +184,9 @@ class GtdSnapshot {
   GtdSnapshot({
     required this.onboardingCompleted,
     required this.streakStart,
+    this.previousStreakStart,
+    this.previousStreakDayKey,
+    this.lastUrgeRecordedAt,
     required this.bestStreakSeconds,
     required this.disciplineXp,
     required this.urgesConquered,
@@ -206,6 +197,7 @@ class GtdSnapshot {
     required this.primaryTriggers,
     required this.reasons,
     required this.dayLogs,
+    required this.taskCategories,
     required this.tasks,
     required this.relapses,
     required this.blockedDomains,
@@ -213,6 +205,9 @@ class GtdSnapshot {
 
   bool onboardingCompleted;
   DateTime streakStart;
+  DateTime? previousStreakStart;
+  String? previousStreakDayKey;
+  DateTime? lastUrgeRecordedAt;
   int bestStreakSeconds;
   int disciplineXp;
   int urgesConquered;
@@ -223,6 +218,7 @@ class GtdSnapshot {
   List<String> primaryTriggers;
   List<String> reasons;
   Map<String, DayStatus> dayLogs;
+  List<String> taskCategories;
   List<DisciplineTask> tasks;
   List<RelapseEntry> relapses;
   List<String> blockedDomains;
@@ -238,6 +234,9 @@ class GtdSnapshot {
     return GtdSnapshot(
       onboardingCompleted: false,
       streakStart: now,
+      previousStreakStart: null,
+      previousStreakDayKey: null,
+      lastUrgeRecordedAt: null,
       bestStreakSeconds: 0,
       disciplineXp: 0,
       urgesConquered: 0,
@@ -246,35 +245,36 @@ class GtdSnapshot {
       pledgeDayKey: '',
       manifesto:
           'Anlık hazlar için geleceğimi ve özsaygımı satmayacağım. '
-          'Zihnime, vaktüme ve bedenime tam hakimiyet kuruyorum.',
+          'Zihnime, vaktime ve bedenime hakim olacağım.',
       primaryTriggers: ['Gece Geç Saat', 'Stres'],
       reasons: [
         'Zihnimi geri kazanmak, özsaygımı ve geleceğimi korumak.',
       ],
       dayLogs: {},
+      taskCategories: List<String>.from(kDefaultTaskCategories),
       tasks: [
         DisciplineTask(
           id: 't1',
           title: 'Sabah telefonu eline almadan yataktan kalk',
-          category: TaskCategory.irade,
+          category: 'İrade',
           xp: 25,
         ),
         DisciplineTask(
           id: 't2',
           title: 'Antrenman / fiziksel egzersiz yap',
-          category: TaskCategory.beden,
+          category: 'Beden',
           xp: 30,
         ),
         DisciplineTask(
           id: 't3',
-          title: 'En az 2 saat derin odaklanma bloğu',
-          category: TaskCategory.calisma,
+          title: 'En az 2 saat odaklanma bloğu',
+          category: 'İş / Ders',
           xp: 35,
         ),
         DisciplineTask(
           id: 't4',
           title: 'Gece 23:30 sonrası telefonu odadan çıkar',
-          category: TaskCategory.irade,
+          category: 'İrade',
           xp: 25,
         ),
       ],
@@ -286,6 +286,9 @@ class GtdSnapshot {
   Map<String, dynamic> toJson() => {
         'onboardingCompleted': onboardingCompleted,
         'streakStart': streakStart.toIso8601String(),
+        'previousStreakStart': previousStreakStart?.toIso8601String(),
+        'previousStreakDayKey': previousStreakDayKey,
+        'lastUrgeRecordedAt': lastUrgeRecordedAt?.toIso8601String(),
         'bestStreakSeconds': bestStreakSeconds,
         'disciplineXp': disciplineXp,
         'urgesConquered': urgesConquered,
@@ -296,6 +299,7 @@ class GtdSnapshot {
         'primaryTriggers': primaryTriggers,
         'reasons': reasons,
         'dayLogs': dayLogs.map((k, v) => MapEntry(k, v.name)),
+        'taskCategories': taskCategories,
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'relapses': relapses.map((r) => r.toJson()).toList(),
         'blockedDomains': blockedDomains,
@@ -308,6 +312,7 @@ class GtdSnapshot {
     final rawDomains = json['blockedDomains'] as List<dynamic>?;
     final rawTriggers = json['primaryTriggers'] as List<dynamic>?;
     final rawReasons = json['reasons'] as List<dynamic>?;
+    final rawCategories = json['taskCategories'] as List<dynamic>?;
     final rawLogs = json['dayLogs'] as Map<String, dynamic>?;
 
     final parsedLogs = <String, DayStatus>{};
@@ -321,10 +326,41 @@ class GtdSnapshot {
       });
     }
 
+    final parsedTasks = rawTasks == null
+        ? fallback.tasks
+        : rawTasks
+            .whereType<Map<String, dynamic>>()
+            .map(DisciplineTask.fromJson)
+            .toList();
+
+    final parsedCategories = rawCategories == null
+        ? List<String>.from(kDefaultTaskCategories)
+        : rawCategories
+            .map((e) => normalizeTaskCategory(e.toString()))
+            .where((e) => e.isNotEmpty)
+            .toSet()
+            .toList();
+
+    if (parsedCategories.isEmpty) {
+      parsedCategories.addAll(kDefaultTaskCategories);
+    }
+    for (final task in parsedTasks) {
+      if (!parsedCategories.contains(task.category)) {
+        parsedCategories.add(task.category);
+      }
+    }
+
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       streakStart:
           DateTime.tryParse(json['streakStart'] as String? ?? '') ?? fallback.streakStart,
+      previousStreakStart: DateTime.tryParse(
+        json['previousStreakStart'] as String? ?? '',
+      ),
+      previousStreakDayKey: json['previousStreakDayKey'] as String?,
+      lastUrgeRecordedAt: DateTime.tryParse(
+        json['lastUrgeRecordedAt'] as String? ?? '',
+      ),
       bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
       disciplineXp: (json['disciplineXp'] as num?)?.toInt() ?? 0,
       urgesConquered: (json['urgesConquered'] as num?)?.toInt() ?? 0,
@@ -339,12 +375,8 @@ class GtdSnapshot {
           ? fallback.reasons
           : rawReasons.map((e) => e.toString()).toList(),
       dayLogs: parsedLogs,
-      tasks: rawTasks == null
-          ? fallback.tasks
-          : rawTasks
-              .whereType<Map<String, dynamic>>()
-              .map(DisciplineTask.fromJson)
-              .toList(),
+      taskCategories: parsedCategories,
+      tasks: parsedTasks,
       relapses: rawRelapses == null
           ? []
           : rawRelapses
