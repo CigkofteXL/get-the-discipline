@@ -8,6 +8,11 @@
 build/
 coverage/
 
+# Android Signing / Secrets
+android/key.properties
+*.jks
+*.keystore
+
 # IDE
 .idea/
 .vscode/
