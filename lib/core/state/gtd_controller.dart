@@ -3,14 +3,20 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/gtd_models.dart';
+import '../services/native_bridge.dart';
 import '../storage/local_storage.dart';
 
 class GtdController extends ChangeNotifier {
-  GtdController({LocalStorage? storage}) : _storage = storage ?? LocalStorage();
+  GtdController({
+    LocalStorage? storage,
+    NativeBridge? nativeBridge,
+  })  : _storage = storage ?? LocalStorage(),
+        _native = nativeBridge ?? NativeBridge();
 
   static const Duration urgeCooldown = Duration(minutes: 15);
 
   final LocalStorage _storage;
+  final NativeBridge _native;
 
   GtdSnapshot _data = GtdSnapshot.initial();
   DateTime _now = DateTime.now();
@@ -18,6 +24,10 @@ class GtdController extends ChangeNotifier {
   int _tickCount = 0;
   Timer? _clockTimer;
   bool _initialized = false;
+
+  // Native VPN Blocker status
+  bool _vpnRunning = false;
+  int _vpnBlockedCount = 0;
 
   // Focus Timer
   int _focusPresetMinutes = 50;
@@ -27,6 +37,11 @@ class GtdController extends ChangeNotifier {
 
   bool get initialized => _initialized;
   bool get onboardingCompleted => _data.onboardingCompleted;
+
+  bool get isAndroidNativeSupported => _native.isSupported;
+  bool get vpnRunning => _vpnRunning;
+  int get vpnBlockedCount => _vpnBlockedCount;
+  List<ReminderConfig> get reminders => List.unmodifiable(_data.reminders);
 
   List<AddictionTracker> get addictions => List.unmodifiable(_data.addictions);
   AddictionTracker get activeAddiction => _data.activeAddiction;
@@ -157,12 +172,97 @@ class GtdController extends ChangeNotifier {
     _initialized = true;
     notifyListeners();
 
+    unawaited(_syncNativeOnStart());
+
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _tickCount += 1;
       _checkDayRollover();
       _syncElapsed(persistIfBest: true);
+      if (_vpnRunning && _tickCount % 5 == 0) {
+        unawaited(refreshVpnStatus());
+      }
     });
+  }
+
+  Future<void> _syncNativeOnStart() async {
+    if (!_native.isSupported) return;
+    await _native.updateBlockedDomains(_data.blockedDomains);
+    await _syncRemindersNative();
+    await refreshVpnStatus();
+  }
+
+  Future<void> _syncRemindersNative() async {
+    if (!_native.isSupported) return;
+    await _native.syncReminders(
+      _data.reminders.map((r) => r.toJson()).toList(),
+    );
+  }
+
+  Future<void> refreshVpnStatus() async {
+    if (!_native.isSupported) return;
+    final status = await _native.getVpnStatus();
+    if (status.running != _vpnRunning ||
+        status.blockedCount != _vpnBlockedCount) {
+      _vpnRunning = status.running;
+      _vpnBlockedCount = status.blockedCount;
+      notifyListeners();
+    }
+  }
+
+  /// Toggles the local Android DNS-filtering VPN blocker.
+  /// Returns the resulting running state.
+  Future<bool> toggleVpn() async {
+    if (!_native.isSupported) return false;
+    if (_vpnRunning) {
+      await _native.stopVpn();
+      _vpnRunning = false;
+      notifyListeners();
+      return false;
+    }
+    final started = await _native.startVpn(_data.blockedDomains);
+    if (started) {
+      _vpnRunning = true;
+      notifyListeners();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await refreshVpnStatus();
+    }
+    return _vpnRunning;
+  }
+
+  /// Returns false if Android denied the notification permission.
+  Future<bool> toggleReminder(int id, bool enabled) async {
+    final idx = _data.reminders.indexWhere((r) => r.id == id);
+    if (idx == -1) return false;
+    if (enabled && _native.isSupported) {
+      final granted = await _native.requestNotificationPermission();
+      if (!granted) return false;
+    }
+    _data.reminders[idx].enabled = enabled;
+    await _persist();
+    await _syncRemindersNative();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> updateReminderTime(int id, int hour, int minute) async {
+    final idx = _data.reminders.indexWhere((r) => r.id == id);
+    if (idx == -1) return;
+    _data.reminders[idx].hour = hour.clamp(0, 23);
+    _data.reminders[idx].minute = minute.clamp(0, 59);
+    await _persist();
+    await _syncRemindersNative();
+    notifyListeners();
+  }
+
+  Future<bool> sendTestNotification() async {
+    if (!_native.isSupported) return false;
+    final granted = await _native.requestNotificationPermission();
+    if (!granted) return false;
+    return _native.sendTestNotification(
+      title: 'Get The Discipline',
+      body: 'Hatırlatıcı bildirimleri sorunsuz çalışıyor.',
+    );
   }
 
   void _checkDayRollover() {
@@ -562,21 +662,27 @@ class GtdController extends ChangeNotifier {
   }
 
   void addBlockedDomain(String raw) {
-    final clean = raw
+    var clean = raw
         .trim()
         .toLowerCase()
         .replaceAll('https://', '')
-        .replaceAll('http://', '')
-        .replaceAll('www.', '');
+        .replaceAll('http://', '');
+    final slashIdx = clean.indexOf('/');
+    if (slashIdx != -1) clean = clean.substring(0, slashIdx);
+    final colonIdx = clean.indexOf(':');
+    if (colonIdx != -1) clean = clean.substring(0, colonIdx);
+    clean = clean.replaceFirst(RegExp(r'^www\.'), '');
     if (clean.isEmpty || _data.blockedDomains.contains(clean)) return;
     _data.blockedDomains.insert(0, clean);
     _persist();
+    unawaited(_native.updateBlockedDomains(_data.blockedDomains));
     notifyListeners();
   }
 
   void removeBlockedDomain(String domain) {
     _data.blockedDomains.remove(domain);
     _persist();
+    unawaited(_native.updateBlockedDomains(_data.blockedDomains));
     notifyListeners();
   }
 
