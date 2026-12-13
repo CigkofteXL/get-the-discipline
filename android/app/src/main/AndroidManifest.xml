@@ -59,6 +59,7 @@
             android:label="@string/device_admin_label"
             android:description="@string/device_admin_description"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:enabled="true"
             android:exported="true">
             <meta-data
                 android:name="android.app.device_admin"
@@ -66,6 +67,7 @@
             <intent-filter>
                 <action android:name="android.app.admin.action.DEVICE_ADMIN_ENABLED" />
                 <action android:name="android.app.admin.action.DEVICE_ADMIN_DISABLE_REQUESTED" />
+                <action android:name="android.app.admin.action.DEVICE_ADMIN_DISABLED" />
             </intent-filter>
         </receiver>
 
