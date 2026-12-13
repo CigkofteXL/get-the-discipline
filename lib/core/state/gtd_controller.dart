@@ -17,7 +17,7 @@ class GtdController extends ChangeNotifier {
   Timer? _clockTimer;
   bool _initialized = false;
 
-  // Deep Work Focus Timer
+  // Focus Timer
   int _focusPresetMinutes = 50;
   int _focusSecondsLeft = 50 * 60;
   bool _isFocusRunning = false;
@@ -27,45 +27,7 @@ class GtdController extends ChangeNotifier {
   bool get onboardingCompleted => _data.onboardingCompleted;
   DateTime get streakStart => _data.streakStart;
   Duration get elapsed => _elapsed;
-  Duration get bestStreak {
-    final bestSec = _elapsed.inSeconds > _data.bestStreakSeconds
-        ? _elapsed.inSeconds
-        : _data.bestStreakSeconds;
-    return Duration(seconds: bestSec);
-  }
-
-  String get formattedBestStreak {
-    final b = bestStreak;
-    if (b.inDays > 0) {
-      final h = b.inHours % 24;
-      return h > 0 ? '${b.inDays}g ${h}s' : '${b.inDays}g';
-    }
-    if (b.inHours > 0) {
-      final m = b.inMinutes % 60;
-      return m > 0 ? '${b.inHours}s ${m}dk' : '${b.inHours}s';
-    }
-    if (b.inMinutes > 0) {
-      return '${b.inMinutes}dk';
-    }
-    return '${b.inSeconds}sn';
-  }
-
-  Duration get urgeCooldownRemaining {
-    final last = _data.lastUrgeConqueredAt;
-    if (last == null) return Duration.zero;
-    final remaining = urgeCooldown - DateTime.now().difference(last);
-    return remaining.isNegative ? Duration.zero : remaining;
-  }
-
-  bool get canRecordUrge => urgeCooldownRemaining == Duration.zero;
-
-  String get formattedUrgeCooldown {
-    final r = urgeCooldownRemaining;
-    final mins = r.inMinutes;
-    final secs = (r.inSeconds % 60).toString().padLeft(2, '0');
-    return '$mins:$secs';
-  }
-
+  Duration get bestStreak => Duration(seconds: _data.bestStreakSeconds);
   int get disciplineXp => _data.disciplineXp;
   int get urgesConquered => _data.urgesConquered;
   int get focusMinutesToday => _data.focusMinutesToday;
@@ -81,6 +43,32 @@ class GtdController extends ChangeNotifier {
   int get focusPresetMinutes => _focusPresetMinutes;
   int get focusSecondsLeft => _focusSecondsLeft;
   bool get isFocusRunning => _isFocusRunning;
+
+  Duration get urgeCooldownRemaining {
+    final last = _data.lastUrgeRecordedAt;
+    if (last == null) return Duration.zero;
+    final passed = DateTime.now().difference(last);
+    if (passed.isNegative) return urgeCooldown;
+    final left = urgeCooldown - passed;
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  bool get canRecordConqueredUrge => urgeCooldownRemaining == Duration.zero;
+
+  String get formattedBestStreak {
+    final total = _data.bestStreakSeconds;
+    if (total < 60) return '$total sn';
+    final d = total ~/ 86400;
+    final h = (total % 86400) ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    if (d > 0) {
+      return h > 0 ? '${d}g ${h}s' : '${d} gün';
+    }
+    if (h > 0) {
+      return '${h}s ${m}dk';
+    }
+    return '$m dk';
+  }
 
   bool get isDailyPledgeLocked =>
       _data.pledgeDayKey == GtdSnapshot.dayKeyOf(DateTime.now());
@@ -146,14 +134,14 @@ class GtdController extends ChangeNotifier {
   Future<void> init() async {
     _data = await _storage.load();
     _checkDayRollover();
-    _syncElapsed(persistIfBest: false, notify: false);
+    _syncElapsed(persistIfBest: false);
     _initialized = true;
     notifyListeners();
 
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _checkDayRollover();
-      _syncElapsed(persistIfBest: true, notify: true);
+      _syncElapsed(persistIfBest: true);
     });
   }
 
@@ -165,22 +153,31 @@ class GtdController extends ChangeNotifier {
       }
       _data.focusMinutesToday = 0;
       _data.lastActiveDayKey = todayKey;
+      if (_data.previousStreakDayKey != todayKey) {
+        _data.previousStreakStart = null;
+        _data.previousStreakDayKey = null;
+      }
       _persist();
     }
   }
 
-  void _syncElapsed({required bool persistIfBest, required bool notify}) {
-    final diff = DateTime.now().difference(_data.streakStart);
-    _elapsed = diff.isNegative ? Duration.zero : diff;
+  void _updateBestFromElapsed() {
     if (_elapsed.inSeconds > _data.bestStreakSeconds) {
       _data.bestStreakSeconds = _elapsed.inSeconds;
-      if (persistIfBest && _elapsed.inSeconds % 30 == 0) {
-        _persist();
-      }
     }
-    if (notify) {
-      notifyListeners();
+  }
+
+  void _syncElapsed({required bool persistIfBest}) {
+    final diff = DateTime.now().difference(_data.streakStart);
+    _elapsed = diff.isNegative ? Duration.zero : diff;
+    final prevBest = _data.bestStreakSeconds;
+    _updateBestFromElapsed();
+    if (persistIfBest &&
+        _data.bestStreakSeconds > prevBest &&
+        _elapsed.inSeconds % 30 == 0) {
+      _persist();
     }
+    notifyListeners();
   }
 
   Future<void> _persist() => _storage.save(_data);
@@ -193,6 +190,8 @@ class GtdController extends ChangeNotifier {
     final now = DateTime.now();
     _data.onboardingCompleted = true;
     _data.streakStart = streakStart.isAfter(now) ? now : streakStart;
+    _data.previousStreakStart = null;
+    _data.previousStreakDayKey = null;
     _data.primaryTriggers = triggers.isEmpty ? ['Gece Geç Saat'] : triggers;
 
     final cleanManifesto = manifesto.trim();
@@ -217,10 +216,8 @@ class GtdController extends ChangeNotifier {
       _data.dayLogs.putIfAbsent(key, () => DayStatus.clean);
     }
 
-    _syncElapsed(persistIfBest: false, notify: false);
-    if (_elapsed.inSeconds > _data.bestStreakSeconds) {
-      _data.bestStreakSeconds = _elapsed.inSeconds;
-    }
+    _syncElapsed(persistIfBest: false);
+    _updateBestFromElapsed();
     _persist();
     notifyListeners();
   }
@@ -229,63 +226,27 @@ class GtdController extends ChangeNotifier {
     final now = DateTime.now();
     _data.streakStart = newStart.isAfter(now) ? now : newStart;
     _data.previousStreakStart = null;
-    _data.previousBestStreakSeconds = null;
-    _data.lastRelapseDayKey = null;
-    _syncElapsed(persistIfBest: false, notify: false);
-    if (_elapsed.inSeconds > _data.bestStreakSeconds) {
-      _data.bestStreakSeconds = _elapsed.inSeconds;
-    }
+    _data.previousStreakDayKey = null;
+    final diff = now.difference(_data.streakStart);
+    _elapsed = diff.isNegative ? Duration.zero : diff;
+    _updateBestFromElapsed();
     _persist();
     notifyListeners();
   }
 
-  void togglePrimaryTrigger(String trigger) {
-    if (_data.primaryTriggers.contains(trigger)) {
-      if (_data.primaryTriggers.length <= 1) return;
-      _data.primaryTriggers.remove(trigger);
-    } else {
-      _data.primaryTriggers.add(trigger);
-    }
+  void updatePrimaryTriggers(List<String> triggers) {
+    _data.primaryTriggers = triggers.isEmpty ? ['Gece Geç Saat'] : triggers;
     _persist();
     notifyListeners();
   }
 
-  /// Returns true if changing today's status restored a previously reset streak.
+  /// Returns true if reverting today's relapse restored the previous streak start.
   bool setDayStatus(DateTime date, DayStatus? status) {
     final now = DateTime.now();
-    final key = GtdSnapshot.dayKeyOf(date);
     final todayKey = GtdSnapshot.dayKeyOf(now);
+    final key = GtdSnapshot.dayKeyOf(date);
     final prev = _data.dayLogs[key];
     bool restoredStreak = false;
-
-    if (prev == DayStatus.relapse &&
-        status != DayStatus.relapse &&
-        key == todayKey &&
-        _data.previousStreakStart != null &&
-        _data.lastRelapseDayKey == key) {
-      _data.streakStart = _data.previousStreakStart!;
-      if (_data.previousBestStreakSeconds != null) {
-        _data.bestStreakSeconds = _data.previousBestStreakSeconds!;
-      }
-      if (_data.relapses.isNotEmpty &&
-          GtdSnapshot.dayKeyOf(_data.relapses.first.date) == todayKey) {
-        _data.relapses.removeAt(0);
-      }
-      _data.previousStreakStart = null;
-      _data.previousBestStreakSeconds = null;
-      _data.lastRelapseDayKey = null;
-      _syncElapsed(persistIfBest: false, notify: false);
-      restoredStreak = true;
-    } else if (status == DayStatus.relapse &&
-        prev != DayStatus.relapse &&
-        key == todayKey) {
-      _syncElapsed(persistIfBest: false, notify: false);
-      _data.previousStreakStart = _data.streakStart;
-      _data.previousBestStreakSeconds = _data.bestStreakSeconds;
-      _data.lastRelapseDayKey = todayKey;
-      _data.streakStart = now;
-      _elapsed = Duration.zero;
-    }
 
     if (status == null) {
       _data.dayLogs.remove(key);
@@ -296,6 +257,36 @@ class GtdController extends ChangeNotifier {
         _data.disciplineXp += 15;
       }
     }
+
+    if (key == todayKey) {
+      if (prev == DayStatus.relapse && status != DayStatus.relapse) {
+        if (_data.previousStreakStart != null &&
+            _data.previousStreakDayKey == todayKey) {
+          _data.streakStart = _data.previousStreakStart!;
+          _data.previousStreakStart = null;
+          _data.previousStreakDayKey = null;
+          final idx = _data.relapses.indexWhere(
+            (r) => GtdSnapshot.dayKeyOf(r.date) == todayKey,
+          );
+          if (idx != -1) {
+            _data.relapses.removeAt(idx);
+          }
+          final diff = now.difference(_data.streakStart);
+          _elapsed = diff.isNegative ? Duration.zero : diff;
+          _updateBestFromElapsed();
+          restoredStreak = true;
+        }
+      } else if (prev != DayStatus.relapse && status == DayStatus.relapse) {
+        _updateBestFromElapsed();
+        if (_data.previousStreakDayKey != todayKey) {
+          _data.previousStreakStart = _data.streakStart;
+          _data.previousStreakDayKey = todayKey;
+        }
+        _data.streakStart = now;
+        _elapsed = Duration.zero;
+      }
+    }
+
     _persist();
     notifyListeners();
     return restoredStreak;
@@ -309,12 +300,12 @@ class GtdController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Returns false if still inside the spam-protection cooldown window.
+  /// Returns true if recorded, false if still inside the spam-prevention cooldown.
   bool recordConqueredUrge() {
-    if (!canRecordUrge) return false;
+    if (!canRecordConqueredUrge) return false;
     _data.urgesConquered += 1;
     _data.disciplineXp += 25;
-    _data.lastUrgeConqueredAt = DateTime.now();
+    _data.lastUrgeRecordedAt = DateTime.now();
     _persist();
     notifyListeners();
     return true;
@@ -327,14 +318,13 @@ class GtdController extends ChangeNotifier {
   }) {
     final now = DateTime.now();
     final todayKey = GtdSnapshot.dayKeyOf(now);
-    _syncElapsed(persistIfBest: false, notify: false);
+    final diff = now.difference(_data.streakStart);
+    _elapsed = diff.isNegative ? Duration.zero : diff;
+    _updateBestFromElapsed();
 
-    // Keep the earliest pre-relapse start if user logs relapse again on same day
-    if (_data.lastRelapseDayKey != todayKey ||
-        _data.previousStreakStart == null) {
+    if (_data.previousStreakDayKey != todayKey) {
       _data.previousStreakStart = _data.streakStart;
-      _data.previousBestStreakSeconds = _data.bestStreakSeconds;
-      _data.lastRelapseDayKey = todayKey;
+      _data.previousStreakDayKey = todayKey;
     }
 
     _data.relapses.insert(
@@ -376,31 +366,39 @@ class GtdController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool addTaskCategory(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return false;
+  bool addCategory(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty) return false;
     final exists = _data.taskCategories.any(
-      (c) => c.toLowerCase() == trimmed.toLowerCase(),
+      (c) => c.toLowerCase() == clean.toLowerCase(),
     );
     if (exists) return false;
-    _data.taskCategories.add(trimmed);
+    _data.taskCategories.add(clean);
     _persist();
     notifyListeners();
     return true;
   }
 
-  void removeTaskCategory(String name) {
-    if (kDefaultTaskCategories.contains(name)) return;
-    if (_data.taskCategories.length <= 1) return;
-    _data.taskCategories.remove(name);
+  bool deleteCategory(String category) {
+    if (_data.taskCategories.length <= 1) return false;
+    final removed = _data.taskCategories.remove(category);
+    if (!removed) return false;
     final fallback = _data.taskCategories.first;
-    for (final task in _data.tasks) {
-      if (task.category == name) {
-        task.category = fallback;
+    for (int i = 0; i < _data.tasks.length; i++) {
+      final t = _data.tasks[i];
+      if (t.category == category) {
+        _data.tasks[i] = DisciplineTask(
+          id: t.id,
+          title: t.title,
+          category: fallback,
+          xp: t.xp,
+          isDone: t.isDone,
+        );
       }
     }
     _persist();
     notifyListeners();
+    return true;
   }
 
   void toggleTask(String id) {
@@ -422,8 +420,8 @@ class GtdController extends ChangeNotifier {
     required int xp,
   }) {
     final trimmed = title.trim();
-    if (trimmed.isEmpty) return;
     final cleanCategory = normalizeTaskCategory(category);
+    if (trimmed.isEmpty) return;
     if (!_data.taskCategories.contains(cleanCategory)) {
       _data.taskCategories.add(cleanCategory);
     }
@@ -501,7 +499,7 @@ class GtdController extends ChangeNotifier {
 
   void completeFocusSession() {
     _focusTimer?.cancel();
-    final earnedXp = (_focusPresetMinutes * 0.8).round().clamp(5, 180);
+    final earnedXp = _focusPresetMinutes >= 50 ? 60 : 35;
     _isFocusRunning = false;
     _data.focusMinutesToday += _focusPresetMinutes;
     _data.disciplineXp += earnedXp;
