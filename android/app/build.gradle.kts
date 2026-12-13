@@ -54,6 +54,10 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Prevent AGP 9.x R8/optimized resource shrinking from stripping
+            // manifest-only XML metadata or receiver constructors.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
