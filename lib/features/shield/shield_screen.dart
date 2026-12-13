@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
+import '../../core/theme/addiction_switcher.dart';
 import '../../core/theme/app_theme.dart';
 
 class ShieldScreen extends StatefulWidget {
@@ -17,6 +18,13 @@ class ShieldScreen extends StatefulWidget {
 class _ShieldScreenState extends State<ShieldScreen> {
   final TextEditingController _domainController = TextEditingController();
   final TextEditingController _reasonController = TextEditingController();
+  bool _vpnBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.refreshVpnStatus();
+  }
 
   @override
   void dispose() {
@@ -26,9 +34,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
   }
 
   void _toast(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
+      SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
     );
   }
 
@@ -43,6 +52,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (raw.isEmpty) return;
     widget.controller.addBlockedDomain(raw);
     _domainController.clear();
+    if (widget.controller.vpnRunning) {
+      _toast('Site eklendi ve yerel engelleyici güncellendi.');
+    }
   }
 
   void _addReason() {
@@ -50,6 +62,95 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (raw.isEmpty) return;
     widget.controller.addReason(raw);
     _reasonController.clear();
+  }
+
+  Future<void> _handleToggleVpn() async {
+    if (_vpnBusy) return;
+    final c = widget.controller;
+    if (!c.isAndroidNativeSupported) {
+      _toast('Yerel site engelleyici yalnızca Android cihazlarda çalışır.');
+      return;
+    }
+    setState(() => _vpnBusy = true);
+    HapticFeedback.mediumImpact();
+    final wasRunning = c.vpnRunning;
+    final nowRunning = await c.toggleVpn();
+    if (!mounted) return;
+    setState(() => _vpnBusy = false);
+
+    if (!wasRunning && nowRunning) {
+      _toast('Yerel site engelleyici aktif (${c.blockedDomains.length} alan adı).');
+    } else if (!wasRunning && !nowRunning) {
+      _toast('VPN izni verilmediği için engelleyici başlatılamadı.');
+    } else if (wasRunning && !nowRunning) {
+      _toast('Yerel site engelleyici kapatıldı.');
+    }
+  }
+
+  Future<void> _handleToggleReminder(ReminderConfig reminder, bool value) async {
+    final c = widget.controller;
+    HapticFeedback.selectionClick();
+    final ok = await c.toggleReminder(reminder.id, value);
+    if (!mounted) return;
+    if (!ok && value) {
+      _toast('Bildirim izni verilmedi. Telefon ayarlarından bildirim iznini aç.');
+      return;
+    }
+    if (value) {
+      _toast('${reminder.label} her gün ${reminder.formattedTime} için ayarlandı.');
+    } else {
+      _toast('${reminder.label} kapatıldı.');
+    }
+  }
+
+  Future<void> _pickReminderTime(ReminderConfig reminder) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: reminder.hour, minute: reminder.minute),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: GtdColors.accent,
+              onPrimary: GtdColors.bg,
+              surface: GtdColors.surfaceElevated,
+              onSurface: GtdColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    await widget.controller.updateReminderTime(
+      reminder.id,
+      picked.hour,
+      picked.minute,
+    );
+    HapticFeedback.selectionClick();
+    final h = picked.hour.toString().padLeft(2, '0');
+    final m = picked.minute.toString().padLeft(2, '0');
+    _toast(
+      reminder.enabled
+          ? '${reminder.label} saati $h:$m olarak güncellendi.'
+          : '${reminder.label} saati $h:$m yapıldı (açmak için anahtarı kaydır).',
+    );
+  }
+
+  Future<void> _sendTestNotification() async {
+    final c = widget.controller;
+    if (!c.isAndroidNativeSupported) {
+      _toast('Test bildirimi yalnızca Android cihazlarda çalışır.');
+      return;
+    }
+    HapticFeedback.lightImpact();
+    final sent = await c.sendTestNotification();
+    if (!mounted) return;
+    _toast(
+      sent
+          ? 'Test bildirimi gönderildi.'
+          : 'Bildirim izni verilmedi. Uygulama ayarlarından izin ver.',
+    );
   }
 
   Future<void> _pickStreakStart() async {
@@ -302,6 +403,28 @@ class _ShieldScreenState extends State<ShieldScreen> {
     );
   }
 
+  Widget _buildSwitch({
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    return Switch(
+      value: value,
+      onChanged: onChanged,
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return GtdColors.bg;
+        return GtdColors.textSecondary;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return GtdColors.accent;
+        return GtdColors.surfaceHighlight;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return GtdColors.accent;
+        return GtdColors.borderStrong;
+      }),
+    );
+  }
+
   String _formatDate(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(dt.day)}.${two(dt.month)}.${dt.year} · ${two(dt.hour)}:${two(dt.minute)}';
@@ -310,9 +433,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final active = c.activeAddiction;
     final relapses = c.relapses;
     final domains = c.blockedDomains;
     final reasons = c.reasons;
+    final reminders = c.reminders;
+    final multi = c.addictions.length > 1;
 
     final Map<String, int> triggerCounts = {};
     for (final r in relapses) {
@@ -324,12 +450,391 @@ class _ShieldScreenState extends State<ShieldScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
-        // Counter & Preferences (replaces replay onboarding)
+        AddictionSwitcherBar(controller: c),
+
+        // Local Android VPN Site Blocker
+        GtdCard(
+          highlight: c.vpnRunning,
+          borderColor:
+              c.vpnRunning ? GtdColors.accent.withValues(alpha: 0.55) : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: 'YEREL SİTE ENGELLEYİCİ',
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.vpnRunning
+                        ? GtdColors.accentSoft
+                        : GtdColors.surfaceHighlight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    c.vpnRunning ? 'AKTİF' : 'KAPALI',
+                    style: GtdText.label(
+                      size: 9.5,
+                      color:
+                          c.vpnRunning ? GtdColors.accent : GtdColors.textMuted,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: GtdColors.bg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: c.vpnRunning
+                        ? GtdColors.accent.withValues(alpha: 0.45)
+                        : GtdColors.borderSubtle,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      c.vpnRunning
+                          ? Icons.vpn_lock_rounded
+                          : Icons.public_off_rounded,
+                      size: 20,
+                      color:
+                          c.vpnRunning ? GtdColors.accent : GtdColors.textMuted,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.vpnRunning
+                                ? 'Özel liste korunuyor'
+                                : 'Yerel VPN engelleyiciyi aç',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: GtdColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            c.vpnRunning
+                                ? '${domains.length} site · ${c.vpnBlockedCount} istek engellendi'
+                                : '${domains.length} site engellenmeye hazır',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: c.vpnRunning
+                                  ? GtdColors.accent
+                                  : GtdColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (c.vpnRunning)
+                      IconButton(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          c.refreshVpnStatus();
+                        },
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          size: 18,
+                          color: GtdColors.textSecondary,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    _buildSwitch(
+                      value: c.vpnRunning,
+                      onChanged: _vpnBusy ? null : (_) => _handleToggleVpn(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                c.isAndroidNativeSupported
+                    ? 'Dışarıya veri göndermez; yalnızca cihaz içi DNS sorgularını filtreler. Çalışması için Android Ayarlar → Özel DNS seçeneğini Kapalı veya Otomatik yap. Opera dahili VPN veya tarayıcı içi güvenli DNS (DoH) bu katmanı atlayabilir.'
+                    : 'Yerel VPN engelleyici yalnızca Android cihazda çalışır. Aşağıdaki listeyi yine de düzenleyip hosts olarak kopyalayabilirsin.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: GtdColors.textMuted,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Custom Domain Blocklist (feeds local VPN blocker directly)
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'SAYAÇ VE TERCİHLER'),
+              const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
+              const SizedBox(height: 6),
+              const Text(
+                'Eklediğin siteler (ve alt domainleri) yukarıdaki yerel engelleyici açıkken anında engellenir.',
+                style: TextStyle(fontSize: 11.5, color: GtdColors.textMuted),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _domainController,
+                      onSubmitted: (_) => _addDomain(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: GtdColors.textPrimary,
+                      ),
+                      decoration:
+                          gtdInputDecoration('Domain ekle (örn. youtube.com)'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: _addDomain,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: GtdColors.textPrimary,
+                      foregroundColor: GtdColors.bg,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Icon(Icons.add_rounded, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (domains.isEmpty)
+                const Text(
+                  'Liste boş. Engellemek istediğin site adresini yukarıdan ekle.',
+                  style: TextStyle(fontSize: 12.5, color: GtdColors.textMuted),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: domains.map((d) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GtdColors.bg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: GtdColors.borderSubtle),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            d,
+                            style: GtdText.mono(
+                              size: 11.5,
+                              color: GtdColors.textPrimary,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () => c.removeBlockedDomain(d),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color: GtdColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: domains.isEmpty
+                      ? null
+                      : () {
+                          final hostsText = domains
+                              .map((d) => '0.0.0.0 $d\n0.0.0.0 www.$d')
+                              .join('\n');
+                          _copy(hostsText, 'hosts bloğu');
+                        },
+                  icon: const Icon(Icons.terminal_rounded, size: 15),
+                  label: const Text(
+                    'Hosts Bloğunu Kopyala',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: GtdColors.textPrimary,
+                    side: const BorderSide(color: GtdColors.borderSubtle),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Daily Local Reminders
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GtdSectionHeader(title: 'HATIRLATICILAR'),
+              const SizedBox(height: 6),
+              const Text(
+                'Saate dokunarak zamanı değiştir, anahtarla açıp kapat. Telefon yeniden başlasa da kayıtlı kalır.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: GtdColors.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...reminders.map((r) {
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GtdColors.bg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: r.enabled
+                          ? GtdColors.accent.withValues(alpha: 0.4)
+                          : GtdColors.borderSubtle,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.label,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: GtdColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              r.body,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: GtdColors.textMuted,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () => _pickReminderTime(r),
+                        borderRadius: BorderRadius.circular(9),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: r.enabled
+                                ? GtdColors.accentSoft
+                                : GtdColors.surfaceHighlight,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: r.enabled
+                                  ? GtdColors.accent.withValues(alpha: 0.45)
+                                  : GtdColors.borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            r.formattedTime,
+                            style: GtdText.mono(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: r.enabled
+                                  ? GtdColors.accent
+                                  : GtdColors.textSecondary,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _buildSwitch(
+                        value: r.enabled,
+                        onChanged: (val) => _handleToggleReminder(r, val),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _sendTestNotification,
+                  icon: const Icon(Icons.notifications_active_outlined, size: 15),
+                  label: const Text(
+                    'Test Bildirimi Gönder',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: GtdColors.textPrimary,
+                    side: const BorderSide(color: GtdColors.borderSubtle),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Counter & Preferences
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: multi
+                    ? 'SAYAÇ VE TERCİHLER · ${active.name.toUpperCase()}'
+                    : 'SAYAÇ VE TERCİHLER',
+              ),
               const SizedBox(height: 12),
               _settingRow(
                 icon: Icons.schedule_rounded,
@@ -458,13 +963,13 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // DNS Blocking Card
+        // DNS Blocking Card (optional system-wide adult filter)
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'DNS ENGELLEME',
+                title: 'DNS ENGELLEME (HAZIR)',
                 trailing: Text(
                   'Ücretsiz',
                   style: GtdText.label(
@@ -476,8 +981,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Android: Ayarlar → Ağ ve İnternet → Özel DNS alanına adresi yapıştır.\n'
-                'Bilgisayar: Ağ Ayarları → IPv4 DNS alanına IP adresini gir.',
+                'Yerel VPN engelleyici yerine tüm yetişkin sitelerini sistem genelinde filtrelemek istersen:\n'
+                'Android: Ayarlar → Ağ ve İnternet → Özel DNS alanına adresi yapıştır.',
                 style: TextStyle(
                   fontSize: 12,
                   color: GtdColors.textSecondary,
@@ -573,122 +1078,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Custom Domain Blocklist + /etc/hosts export
-        GtdCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _domainController,
-                      onSubmitted: (_) => _addDomain(),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: GtdColors.textPrimary,
-                      ),
-                      decoration:
-                          gtdInputDecoration('Domain ekle (örn. example.com)'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _addDomain,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: GtdColors.textPrimary,
-                      foregroundColor: GtdColors.bg,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: const Icon(Icons.add_rounded, size: 20),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: domains.map((d) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: GtdColors.bg,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: GtdColors.borderSubtle),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          d,
-                          style: GtdText.mono(
-                            size: 11.5,
-                            color: GtdColors.textPrimary,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => c.removeBlockedDomain(d),
-                          child: const Icon(
-                            Icons.close_rounded,
-                            size: 14,
-                            color: GtdColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    final hostsText = domains
-                        .map((d) => '0.0.0.0 $d\n0.0.0.0 www.$d')
-                        .join('\n');
-                    _copy(hostsText, 'hosts bloğu');
-                  },
-                  icon: const Icon(Icons.terminal_rounded, size: 15),
-                  label: const Text(
-                    'Hosts Bloğunu Kopyala',
-                    style: TextStyle(fontSize: 12.5),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: GtdColors.textPrimary,
-                    side: const BorderSide(color: GtdColors.borderSubtle),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
         // Trigger Analysis
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'TETİKLEYİCİ ANALİZİ'),
+              GtdSectionHeader(
+                title: multi
+                    ? 'TETİKLEYİCİ ANALİZİ · ${active.name.toUpperCase()}'
+                    : 'TETİKLEYİCİ ANALİZİ',
+              ),
               const SizedBox(height: 10),
               if (c.primaryTriggers.isNotEmpty) ...[
                 Wrap(
@@ -780,7 +1179,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'HEDEFLER'),
+              GtdSectionHeader(
+                title: multi
+                    ? 'HEDEFLER · ${active.name.toUpperCase()}'
+                    : 'HEDEFLER',
+              ),
               const SizedBox(height: 14),
               ...kMilestones.map((m) {
                 final unlocked = c.elapsed.inDays >= m.days;
@@ -793,9 +1196,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         height: 34,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: unlocked
-                              ? GtdColors.accentSoft
-                              : GtdColors.bg,
+                          color:
+                              unlocked ? GtdColors.accentSoft : GtdColors.bg,
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
                             color: unlocked
@@ -862,7 +1264,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'SIFIRLAMA GEÇMİŞİ'),
+              GtdSectionHeader(
+                title: multi
+                    ? 'SIFIRLAMA GEÇMİŞİ · ${active.name.toUpperCase()}'
+                    : 'SIFIRLAMA GEÇMİŞİ',
+              ),
               const SizedBox(height: 12),
               if (relapses.isEmpty)
                 const Text(
