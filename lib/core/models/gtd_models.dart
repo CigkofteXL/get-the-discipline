@@ -15,10 +15,9 @@ String normalizeTaskCategory(String raw) {
       return 'İş / Ders';
     case 'irade':
       return 'İrade';
-    case '':
-      return 'İrade';
     default:
-      return raw.trim();
+      final trimmed = raw.trim();
+      return trimmed.isEmpty ? 'İrade' : trimmed;
   }
 }
 
@@ -48,7 +47,7 @@ class DisciplineTask {
 
   final String id;
   final String title;
-  final String category;
+  String category;
   final int xp;
   bool isDone;
 
@@ -134,14 +133,14 @@ class DnsProvider {
 
 const List<Milestone> kMilestones = [
   Milestone(days: 1, title: 'İLK ADIM', subtitle: 'İlk 24 saat tamamlandı.'),
-  Milestone(days: 3, title: '3. GÜN', subtitle: 'İlk direnç eşiği aşıldı.'),
-  Milestone(days: 7, title: '1 HAFTA', subtitle: 'Bir tam hafta kontrol.'),
-  Milestone(days: 14, title: '2 HAFTA', subtitle: 'Dürtü döngüsü kırılıyor.'),
-  Milestone(days: 30, title: '1 AY', subtitle: 'Yeni alışkanlık yerleşiyor.'),
-  Milestone(days: 60, title: '2 AY', subtitle: 'Odak ve enerji yükseliyor.'),
-  Milestone(days: 90, title: '3 AY', subtitle: '90 günlük temiz seri.'),
-  Milestone(days: 180, title: '6 AY', subtitle: 'Disiplin hayatın parçası.'),
-  Milestone(days: 365, title: '1 YIL', subtitle: 'Bir yıl kesintisiz kontrol.'),
+  Milestone(days: 3, title: 'KIVILCIM', subtitle: 'İlk direnç eşiği aşıldı.'),
+  Milestone(days: 7, title: 'ÇELİK HAFTA', subtitle: 'Bir tam hafta tam kontrol.'),
+  Milestone(days: 14, title: 'DİRENÇ', subtitle: 'Dürtü döngüsü kırılıyor.'),
+  Milestone(days: 30, title: 'DEMİR İRADE', subtitle: 'Yeni alışkanlık yerleşiyor.'),
+  Milestone(days: 60, title: 'BERRAKLIK', subtitle: 'Odak ve enerji yükseliyor.'),
+  Milestone(days: 90, title: 'YENİDEN DOĞUŞ', subtitle: '90 günlük tam reset.'),
+  Milestone(days: 180, title: 'USTALIK', subtitle: 'Disiplin kimliğin parçası.'),
+  Milestone(days: 365, title: 'EFSANE', subtitle: 'Bir yıl kesintisiz hakimiyet.'),
 ];
 
 const List<String> kTriggers = [
@@ -184,9 +183,6 @@ class GtdSnapshot {
   GtdSnapshot({
     required this.onboardingCompleted,
     required this.streakStart,
-    this.previousStreakStart,
-    this.previousStreakDayKey,
-    this.lastUrgeRecordedAt,
     required this.bestStreakSeconds,
     required this.disciplineXp,
     required this.urgesConquered,
@@ -201,13 +197,14 @@ class GtdSnapshot {
     required this.tasks,
     required this.relapses,
     required this.blockedDomains,
+    this.lastUrgeConqueredAt,
+    this.previousStreakStart,
+    this.previousBestStreakSeconds,
+    this.lastRelapseDayKey,
   });
 
   bool onboardingCompleted;
   DateTime streakStart;
-  DateTime? previousStreakStart;
-  String? previousStreakDayKey;
-  DateTime? lastUrgeRecordedAt;
   int bestStreakSeconds;
   int disciplineXp;
   int urgesConquered;
@@ -222,6 +219,10 @@ class GtdSnapshot {
   List<DisciplineTask> tasks;
   List<RelapseEntry> relapses;
   List<String> blockedDomains;
+  DateTime? lastUrgeConqueredAt;
+  DateTime? previousStreakStart;
+  int? previousBestStreakSeconds;
+  String? lastRelapseDayKey;
 
   static String dayKeyOf(DateTime dt) {
     final m = dt.month.toString().padLeft(2, '0');
@@ -234,9 +235,6 @@ class GtdSnapshot {
     return GtdSnapshot(
       onboardingCompleted: false,
       streakStart: now,
-      previousStreakStart: null,
-      previousStreakDayKey: null,
-      lastUrgeRecordedAt: null,
       bestStreakSeconds: 0,
       disciplineXp: 0,
       urgesConquered: 0,
@@ -245,7 +243,7 @@ class GtdSnapshot {
       pledgeDayKey: '',
       manifesto:
           'Anlık hazlar için geleceğimi ve özsaygımı satmayacağım. '
-          'Zihnime, vaktime ve bedenime hakim olacağım.',
+          'Zihnime, vaktime ve bedenime tam hakimiyet kuruyorum.',
       primaryTriggers: ['Gece Geç Saat', 'Stres'],
       reasons: [
         'Zihnimi geri kazanmak, özsaygımı ve geleceğimi korumak.',
@@ -267,7 +265,7 @@ class GtdSnapshot {
         ),
         DisciplineTask(
           id: 't3',
-          title: 'En az 2 saat odaklanma bloğu',
+          title: 'En az 2 saat derin odaklanma bloğu',
           category: 'İş / Ders',
           xp: 35,
         ),
@@ -286,9 +284,6 @@ class GtdSnapshot {
   Map<String, dynamic> toJson() => {
         'onboardingCompleted': onboardingCompleted,
         'streakStart': streakStart.toIso8601String(),
-        'previousStreakStart': previousStreakStart?.toIso8601String(),
-        'previousStreakDayKey': previousStreakDayKey,
-        'lastUrgeRecordedAt': lastUrgeRecordedAt?.toIso8601String(),
         'bestStreakSeconds': bestStreakSeconds,
         'disciplineXp': disciplineXp,
         'urgesConquered': urgesConquered,
@@ -303,6 +298,10 @@ class GtdSnapshot {
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'relapses': relapses.map((r) => r.toJson()).toList(),
         'blockedDomains': blockedDomains,
+        'lastUrgeConqueredAt': lastUrgeConqueredAt?.toIso8601String(),
+        'previousStreakStart': previousStreakStart?.toIso8601String(),
+        'previousBestStreakSeconds': previousBestStreakSeconds,
+        'lastRelapseDayKey': lastRelapseDayKey,
       };
 
   factory GtdSnapshot.fromJson(Map<String, dynamic> json) {
@@ -353,19 +352,14 @@ class GtdSnapshot {
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       streakStart:
-          DateTime.tryParse(json['streakStart'] as String? ?? '') ?? fallback.streakStart,
-      previousStreakStart: DateTime.tryParse(
-        json['previousStreakStart'] as String? ?? '',
-      ),
-      previousStreakDayKey: json['previousStreakDayKey'] as String?,
-      lastUrgeRecordedAt: DateTime.tryParse(
-        json['lastUrgeRecordedAt'] as String? ?? '',
-      ),
+          DateTime.tryParse(json['streakStart'] as String? ?? '') ??
+              fallback.streakStart,
       bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
       disciplineXp: (json['disciplineXp'] as num?)?.toInt() ?? 0,
       urgesConquered: (json['urgesConquered'] as num?)?.toInt() ?? 0,
       focusMinutesToday: (json['focusMinutesToday'] as num?)?.toInt() ?? 0,
-      lastActiveDayKey: json['lastActiveDayKey'] as String? ?? fallback.lastActiveDayKey,
+      lastActiveDayKey:
+          json['lastActiveDayKey'] as String? ?? fallback.lastActiveDayKey,
       pledgeDayKey: json['pledgeDayKey'] as String? ?? '',
       manifesto: json['manifesto'] as String? ?? fallback.manifesto,
       primaryTriggers: rawTriggers == null
@@ -386,6 +380,15 @@ class GtdSnapshot {
       blockedDomains: rawDomains == null
           ? fallback.blockedDomains
           : rawDomains.map((e) => e.toString()).toList(),
+      lastUrgeConqueredAt: DateTime.tryParse(
+        json['lastUrgeConqueredAt'] as String? ?? '',
+      ),
+      previousStreakStart: DateTime.tryParse(
+        json['previousStreakStart'] as String? ?? '',
+      ),
+      previousBestStreakSeconds:
+          (json['previousBestStreakSeconds'] as num?)?.toInt(),
+      lastRelapseDayKey: json['lastRelapseDayKey'] as String?,
     );
   }
 }
