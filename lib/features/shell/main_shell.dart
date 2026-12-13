@@ -26,23 +26,30 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openPanicMode() async {
     HapticFeedback.heavyImpact();
+    final remaining = widget.controller.urgeCooldownRemaining;
+    final minsLeft = (remaining.inSeconds / 60).ceil();
+
     final conquered = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => PanicScreen(
           manifesto: widget.controller.manifesto,
           reasons: widget.controller.reasons,
+          canRecordUrge: widget.controller.canRecordConqueredUrge,
+          cooldownMinutesLeft: minsLeft,
         ),
       ),
     );
     if (conquered == true && mounted) {
       final recorded = widget.controller.recordConqueredUrge();
+      final nextMinsLeft =
+          (widget.controller.urgeCooldownRemaining.inSeconds / 60).ceil();
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             recorded
-                ? 'Dürtüyü yendin. (+25 XP)'
-                : 'Yeni kayıt için ${widget.controller.formattedUrgeCooldown} bekle.',
+                ? 'Dürtüyü yendin! (+25 XP)'
+                : 'Krizden çıkıldı. Yeni puan için $nextMinsLeft dk bekle.',
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -157,7 +164,6 @@ class _MainShellState extends State<MainShell> {
           ),
           body: Stack(
             children: [
-              // Subtle top ambient light
               Positioned(
                 top: -140,
                 left: 0,
