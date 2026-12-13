@@ -62,7 +62,8 @@ String formatMoneyTl(double amount) {
   if (amount <= 0) return '0 TL';
   if (amount < 10) {
     final fixed = amount.toStringAsFixed(1);
-    final clean = fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
+    final clean =
+        fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
     return '$clean TL';
   }
   final rounded = amount.round().toString();
@@ -91,6 +92,84 @@ extension DayStatusExt on DayStatus {
     }
   }
 }
+
+class ReminderConfig {
+  ReminderConfig({
+    required this.id,
+    required this.label,
+    required this.title,
+    required this.body,
+    required this.hour,
+    required this.minute,
+    this.enabled = false,
+  });
+
+  final int id;
+  final String label;
+  final String title;
+  final String body;
+  int hour;
+  int minute;
+  bool enabled;
+
+  String get formattedTime {
+    final h = hour.toString().padLeft(2, '0');
+    final m = minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'title': title,
+        'body': body,
+        'hour': hour,
+        'minute': minute,
+        'enabled': enabled,
+      };
+
+  factory ReminderConfig.fromJson(Map<String, dynamic> json) {
+    return ReminderConfig(
+      id: (json['id'] as num?)?.toInt() ?? 1001,
+      label: json['label'] as String? ?? 'Hatırlatıcı',
+      title: json['title'] as String? ?? 'Get The Discipline',
+      body: json['body'] as String? ?? 'Günlük kontrolünü unutma.',
+      hour: ((json['hour'] as num?)?.toInt() ?? 21).clamp(0, 23),
+      minute: ((json['minute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+      enabled: json['enabled'] as bool? ?? false,
+    );
+  }
+}
+
+List<ReminderConfig> defaultReminders() => [
+      ReminderConfig(
+        id: 1001,
+        label: 'Sabah Hatırlatması',
+        title: 'Güne net başla',
+        body: 'Bugünkü hedeflerine ve bırakma sebebine kısaca göz at.',
+        hour: 8,
+        minute: 0,
+        enabled: false,
+      ),
+      ReminderConfig(
+        id: 1002,
+        label: 'Akşam Kontrolü',
+        title: 'Gün sonu kontrolü',
+        body: 'Bugünü takvime işleyip günlük görevlerini tamamla.',
+        hour: 21,
+        minute: 30,
+        enabled: false,
+      ),
+      ReminderConfig(
+        id: 1003,
+        label: 'Riskli Saat Uyarısı',
+        title: 'Dikkatli saatler',
+        body: 'Yalnız kalma, telefonu elinden bırak ve günü temiz kapat.',
+        hour: 22,
+        minute: 30,
+        enabled: false,
+      ),
+    ];
 
 class DisciplineTask {
   DisciplineTask({
@@ -241,9 +320,8 @@ class AddictionTracker {
           ? DateTime.now().microsecondsSinceEpoch.toString()
           : (json['id'] as String).trim(),
       name: rawName.isEmpty ? 'Sayaç' : rawName,
-      streakStart:
-          DateTime.tryParse(json['streakStart'] as String? ?? '') ??
-              DateTime.now(),
+      streakStart: DateTime.tryParse(json['streakStart'] as String? ?? '') ??
+          DateTime.now(),
       bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
       previousStreakStart: DateTime.tryParse(
         json['previousStreakStart'] as String? ?? '',
@@ -353,7 +431,8 @@ class GtdSnapshot {
     required this.taskCategories,
     required this.tasks,
     required this.blockedDomains,
-  });
+    List<ReminderConfig>? reminders,
+  }) : reminders = reminders ?? defaultReminders();
 
   bool onboardingCompleted;
   List<AddictionTracker> addictions;
@@ -370,6 +449,7 @@ class GtdSnapshot {
   List<String> taskCategories;
   List<DisciplineTask> tasks;
   List<String> blockedDomains;
+  List<ReminderConfig> reminders;
 
   AddictionTracker get activeAddiction {
     if (addictions.isEmpty) {
@@ -446,6 +526,7 @@ class GtdSnapshot {
         ),
       ],
       blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
+      reminders: defaultReminders(),
     );
   }
 
@@ -465,6 +546,7 @@ class GtdSnapshot {
         'taskCategories': taskCategories,
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'blockedDomains': blockedDomains,
+        'reminders': reminders.map((r) => r.toJson()).toList(),
       };
 
   factory GtdSnapshot.fromJson(Map<String, dynamic> json) {
@@ -475,6 +557,7 @@ class GtdSnapshot {
     final rawReasons = json['reasons'] as List<dynamic>?;
     final rawCategories = json['taskCategories'] as List<dynamic>?;
     final rawAddictions = json['addictions'] as List<dynamic>?;
+    final rawReminders = json['reminders'] as List<dynamic>?;
 
     List<AddictionTracker> parsedAddictions = [];
     if (rawAddictions != null && rawAddictions.isNotEmpty) {
@@ -541,6 +624,13 @@ class GtdSnapshot {
       }
     }
 
+    final parsedReminders = rawReminders == null || rawReminders.isEmpty
+        ? defaultReminders()
+        : rawReminders
+            .whereType<Map<String, dynamic>>()
+            .map(ReminderConfig.fromJson)
+            .toList();
+
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       addictions: parsedAddictions,
@@ -568,6 +658,7 @@ class GtdSnapshot {
       blockedDomains: rawDomains == null
           ? fallback.blockedDomains
           : rawDomains.map((e) => e.toString()).toList(),
+      reminders: parsedReminders,
     );
   }
 }
