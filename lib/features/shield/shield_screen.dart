@@ -25,16 +25,20 @@ class _ShieldScreenState extends State<ShieldScreen> {
     super.dispose();
   }
 
-  void _copy(String text, String label) {
-    Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.lightImpact();
+  void _toast(String message) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label panoya kopyalandı.'),
+        content: Text(message),
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  void _copy(String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    HapticFeedback.lightImpact();
+    _toast('$label panoya kopyalandı.');
   }
 
   void _addDomain() {
@@ -49,6 +53,61 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (raw.isEmpty) return;
     widget.controller.addReason(raw);
     _reasonController.clear();
+  }
+
+  Future<void> _pickStreakStartDateTime() async {
+    final now = DateTime.now();
+    final current = widget.controller.streakStart;
+
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: current.isAfter(now) ? now : current,
+      firstDate: now.subtract(const Duration(days: 3650)),
+      lastDate: now,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: GtdColors.accent,
+              onPrimary: GtdColors.bg,
+              surface: GtdColors.surfaceElevated,
+              onSurface: GtdColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: GtdColors.accent,
+              onPrimary: GtdColors.bg,
+              surface: GtdColors.surfaceElevated,
+              onSurface: GtdColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (pickedTime == null || !mounted) return;
+
+    final combined = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+    widget.controller.updateStreakStart(combined);
+    _toast('Başlangıç tarihi güncellendi.');
   }
 
   String _formatDate(DateTime dt) {
@@ -73,6 +132,116 @@ class _ShieldScreenState extends State<ShieldScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
+        // General Settings (replaces reopening onboarding)
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GtdSectionHeader(title: 'TEMEL AYARLAR'),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: _pickStreakStartDateTime,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GtdColors.bg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: GtdColors.borderSubtle),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 18,
+                        color: GtdColors.accent,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Başlangıç Tarihi',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: GtdColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatDate(c.streakStart),
+                              style: GtdText.mono(
+                                size: 11.5,
+                                color: GtdColors.textSecondary,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Text(
+                        'Değiştir',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: GtdColors.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('ANA TETİKLEYİCİLERİN', style: GtdText.label(size: 10)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: kTriggers.map((trigger) {
+                  final selected = c.primaryTriggers.contains(trigger);
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      c.togglePrimaryTrigger(trigger);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected ? GtdColors.accentSoft : GtdColors.bg,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: selected
+                              ? GtdColors.accent
+                              : GtdColors.borderSubtle,
+                        ),
+                      ),
+                      child: Text(
+                        trigger,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? GtdColors.accent
+                              : GtdColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
         // Personal Reasons (shown inside Panic Mode)
         GtdCard(
           child: Column(
@@ -175,13 +344,13 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // DNS Shield Card
+        // DNS Block Guide Card
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'DNS KALKANI',
+                title: 'DNS ENGELLEME',
                 trailing: Text(
                   'Ücretsiz',
                   style: GtdText.label(
@@ -194,7 +363,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
               const SizedBox(height: 8),
               const Text(
                 'Android: Ayarlar → Ağ ve İnternet → Özel DNS alanına adresi yapıştır.\n'
-                'Fedora: Ağ Ayarları → IPv4 DNS alanına IP adresini gir.',
+                'Bilgisayar: Ağ Ayarları → IPv4 DNS alanına IP adresini gir.',
                 style: TextStyle(
                   fontSize: 12,
                   color: GtdColors.textSecondary,
@@ -296,6 +465,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
+              const SizedBox(height: 6),
+              const Text(
+                'Not: Şimdilik yalnızca liste olarak kaydedilir. Android içi otomatik site engelleme yerel VPN servisi ile eklenecek.',
+                style: TextStyle(fontSize: 11.5, color: GtdColors.textMuted),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -307,7 +481,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         fontSize: 13,
                         color: GtdColors.textPrimary,
                       ),
-                      decoration: gtdInputDecoration('Domain ekle (örn. example.com)'),
+                      decoration:
+                          gtdInputDecoration('Site ekle (örn. example.com)'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -377,11 +552,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     final hostsText = domains
                         .map((d) => '0.0.0.0 $d\n0.0.0.0 www.$d')
                         .join('\n');
-                    _copy(hostsText, '/etc/hosts bloğu');
+                    _copy(hostsText, 'hosts listesi');
                   },
-                  icon: const Icon(Icons.terminal_rounded, size: 15),
+                  icon: const Icon(Icons.copy_all_rounded, size: 15),
                   label: const Text(
-                    'Linux /etc/hosts Bloğunu Kopyala',
+                    'Hosts Listesi Olarak Kopyala',
                     style: TextStyle(fontSize: 12.5),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -406,36 +581,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               const GtdSectionHeader(title: 'TETİKLEYİCİ ANALİZİ'),
               const SizedBox(height: 10),
-              if (c.primaryTriggers.isNotEmpty) ...[
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: c.primaryTriggers.map((t) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: GtdColors.accentSoft,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        t,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: GtdColors.accent,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-              ],
               if (sortedTriggers.isEmpty)
                 const Text(
-                  'Henüz sıfırlama kaydı yok. Temiz ilerliyorsun.',
+                  'Henüz bozulma kaydı yok. Temiz ilerliyorsun.',
                   style: TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
@@ -496,7 +644,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'KİLOMETRE TAŞLARI'),
+              const GtdSectionHeader(title: 'HEDEFLER'),
               const SizedBox(height: 14),
               ...kMilestones.map((m) {
                 final unlocked = c.elapsed.inDays >= m.days;
@@ -578,11 +726,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'SIFIRLAMA GEÇMİŞİ'),
+              const GtdSectionHeader(title: 'BOZULMA GEÇMİŞİ'),
               const SizedBox(height: 12),
               if (relapses.isEmpty)
                 const Text(
-                  'Temiz sayfa. Hiç sıfırlama kaydı bulunmuyor.',
+                  'Temiz sayfa. Hiç bozulma kaydı bulunmuyor.',
                   style: TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
@@ -644,24 +792,6 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   );
                 }),
             ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Replay Onboarding Option
-        OutlinedButton(
-          onPressed: c.reopenOnboarding,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: GtdColors.textSecondary,
-            side: const BorderSide(color: GtdColors.borderSubtle),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          child: const Text(
-            'İlk Kurulumu Yeniden Aç',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
         ),
       ],
