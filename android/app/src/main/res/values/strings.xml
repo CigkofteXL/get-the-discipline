@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="device_admin_label">Get The Discipline Kaldırma Koruması</string>
-    <string name="device_admin_description">Katı Mod açıkken uygulamanın dürtü anında tek dokunuşla kaldırılmasını engeller. Android ve Xiaomi cihazların uygulamayı yönetici listesinde göstermesi için yalnızca "Ekranı kilitle" izni tanımlanır; uygulama cihazı sıfırlamaz, şifreni değiştirmez veya kişisel verilerine erişmez.</string>
+    <string name="device_admin_description">Katı Mod açıkken uygulamanın dürtü anında tek dokunuşla kaldırılmasını engeller. Android ve Xiaomi cihazların uygulamayı yönetici listesinde göstermesi için yalnızca Ekranı kilitle izni tanımlanır; uygulama cihazı sıfırlamaz, şifreni değiştirmez veya kişisel verilerine erişmez.</string>
     <string name="accessibility_service_label">Get The Discipline Katı Mod</string>
-    <string name="accessibility_service_description">Yalnızca Katı Mod açıkken seçtiğin kaçış uygulamalarının açılmasını ve soğuma süresi bitmeden uygulamanın kaldırılmasını / izinlerinin kapatılmasını engellemek için kullanılır. Hiçbir veri toplanmaz veya dışarı gönderilmez.</string>
+    <string name="accessibility_service_description">Yalnızca Katı Mod açıkken seçtiğin kaçış uygulamalarının açılmasını ve soğuma süresi bitmeden uygulamanın kaldırılmasını veya izinlerinin kapatılmasını engellemek için kullanılır. Hiçbir veri toplanmaz veya dışarı gönderilmez.</string>
 </resources>
