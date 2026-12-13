@@ -2,18 +2,29 @@ package com.example.get_the_discipline
 
 import android.Manifest
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var pendingVpnResult: MethodChannel.Result? = null
     private var pendingVpnDomains: ArrayList<String>? = null
     private var pendingNotifResult: MethodChannel.Result? = null
+    private var pendingAdminResult: MethodChannel.Result? = null
+    private val bgExecutor = Executors.newSingleThreadExecutor()
+
+    override fun onDestroy() {
+        bgExecutor.shutdownNow()
+        super.onDestroy()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -40,6 +51,10 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "stopVpn" -> {
+                        if (StrictModeManager.isEffectivelyLocked(this)) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
                         val stopIntent = Intent(this, GtdVpnService::class.java).apply {
                             action = GtdVpnService.ACTION_STOP
                         }
@@ -109,6 +124,104 @@ class MainActivity : FlutterActivity() {
                         result.success(shown)
                     }
 
+                    // ==================== STRICT MODE ====================
+                    "getStrictModeStatus" -> {
+                        result.success(StrictModeManager.getStatusMap(this))
+                    }
+
+                    "requestDeviceAdmin" -> {
+                        if (StrictModeManager.isDeviceAdminActive(this)) {
+                            result.success(true)
+                            return@setMethodCallHandler
+                        }
+                        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                            putExtra(
+                                DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                                StrictModeManager.adminComponent(this@MainActivity)
+                            )
+                            putExtra(
+                                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                                getString(R.string.device_admin_description)
+                            )
+                        }
+                        try {
+                            pendingAdminResult?.success(false)
+                            pendingAdminResult = result
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, REQ_ADMIN)
+                        } catch (_: Exception) {
+                            pendingAdminResult = null
+                            result.success(false)
+                        }
+                    }
+
+                    "removeDeviceAdmin" -> {
+                        result.success(StrictModeManager.removeDeviceAdmin(this))
+                    }
+
+                    "openAccessibilitySettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+
+                    "openAppDetailsSettings" -> {
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+
+                    "enableStrictMode" -> {
+                        result.success(StrictModeManager.enableStrictMode(this))
+                    }
+
+                    "requestStrictUnlock" -> {
+                        result.success(StrictModeManager.requestUnlock(this))
+                    }
+
+                    "cancelStrictUnlock" -> {
+                        result.success(StrictModeManager.cancelUnlock(this))
+                    }
+
+                    "setStrictCooldown" -> {
+                        val minutes = call.argument<Int>("minutes") ?: 720
+                        result.success(StrictModeManager.setCooldownMinutes(this, minutes))
+                    }
+
+                    "setStrictBlockSettings" -> {
+                        val block = call.argument<Boolean>("block") ?: true
+                        result.success(StrictModeManager.setBlockSettings(this, block))
+                    }
+
+                    "addBlockedPackage" -> {
+                        val pkg = call.argument<String>("package") ?: ""
+                        result.success(StrictModeManager.addBlockedPackage(this, pkg))
+                    }
+
+                    "removeBlockedPackage" -> {
+                        val pkg = call.argument<String>("package") ?: ""
+                        result.success(StrictModeManager.removeBlockedPackage(this, pkg))
+                    }
+
+                    "getInstalledApps" -> {
+                        bgExecutor.execute {
+                            val apps = StrictModeManager.getInstalledApps(this)
+                            runOnUiThread {
+                                result.success(apps)
+                            }
+                        }
+                    }
+
                     else -> result.notImplemented()
                 }
             }
@@ -141,6 +254,12 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
+        if (requestCode == REQ_ADMIN) {
+            val res = pendingAdminResult
+            pendingAdminResult = null
+            res?.success(StrictModeManager.isDeviceAdminActive(this))
+            return
+        }
         super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -164,5 +283,6 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "gtd/native"
         private const val REQ_VPN = 4101
         private const val REQ_NOTIF = 4102
+        private const val REQ_ADMIN = 4103
     }
 }
