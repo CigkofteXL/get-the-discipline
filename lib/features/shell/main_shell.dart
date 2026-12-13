@@ -35,12 +35,16 @@ class _MainShellState extends State<MainShell> {
       ),
     );
     if (conquered == true && mounted) {
-      widget.controller.recordConqueredUrge();
+      final recorded = widget.controller.recordConqueredUrge();
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Dürtüyü yendin! (+25 XP)'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            recorded
+                ? 'Dürtüyü yendin. (+25 XP)'
+                : 'Yeni kayıt için ${widget.controller.formattedUrgeCooldown} bekle.',
+          ),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -203,7 +207,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildFloatingNav() {
     const items = [
-      (icon: Icons.shield_outlined, active: Icons.shield_rounded, label: 'Panel'),
+      (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Ana Sayfa'),
       (
         icon: Icons.calendar_month_outlined,
         active: Icons.calendar_month_rounded,
@@ -212,12 +216,12 @@ class _MainShellState extends State<MainShell> {
       (
         icon: Icons.check_circle_outline_rounded,
         active: Icons.check_circle_rounded,
-        label: 'Protokol'
+        label: 'Görevler'
       ),
       (
-        icon: Icons.tune_rounded,
-        active: Icons.tune_rounded,
-        label: 'Kalkan'
+        icon: Icons.settings_outlined,
+        active: Icons.settings_rounded,
+        label: 'Ayarlar'
       ),
     ];
 
