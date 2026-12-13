@@ -1,70 +1,102 @@
 # Get The Discipline (GTD)
 
-Offline-first, gizlilik odaklı, reklamsız ve modüler **disiplin + alışkanlık/bağımlılık bırakma** Flutter uygulaması.
+Çevrimdışı çalışan, reklamsız, aboneliksiz ve gizlilik odaklı Android disiplin ve bağımlılık bırakma uygulaması (Flutter + Kotlin).
 
-## Felsefe ve Yaklaşım
+## Neden Yapıldı ve Felsefesi
 
-> **"İradeye güvenme; kaçış yollarını kilitle, yerine disiplin koy."**
+> **"İradeye güvenme; kaçış yollarını kilitle, yerine düzen koy."**
 
-Get The Discipline, önce geliştiricisinin kendi günlük ihtiyacını çözmek, ardından aynı mücadeleyi veren herkesin karşılıksız faydalanabileceği sade ve güvenilir bir araç bırakmak için başlatıldı.
+Bu uygulama önce kendi günlük ihtiyacımı çözmek, sonra aynı konuda zorlanan başkalarının da ücretsiz ve temiz bir araç kullanabilmesi için geliştirildi.
 
-- **İrade Değil, Sistem:** Dürtü anında insanın zihni en kısa kaçış yolunu arar. Bu yüzden GTD, sadece motivasyon sözleri göstermek yerine tetikleyicilere giden yolları zorlaştırmayı (DNS/VPN engelleme, soğuma süreli kilitler) ve yerine net günlük kurallar koymayı esas alır.
-- **Paywall ve Reklam Yok:** İnsanların en zorlandığı ve destek aradığı bir konuda temel istatistiklerin, engelleme araçlarının veya kriz desteğinin abonelik duvarları arkasına kilitlenmesini doğru bulmuyoruz. GTD ücretsiz, reklamsız ve açık kaynak kalacaktır.
-- **Ego Değil, İstikamet:** Amaç yüksek gün sayılarıyla övünmek değil; dürüst bir öz-muhasebe yapmak, tetikleyicileri tanımak ve istikrarlı bir disiplin inşa etmektir.
-- **Tam Gizlilik (Offline-First):** Bu kadar mahrem bir konuda verilerin hiçbir sunucuya gitmemesi gerekir. Tüm kayıtlar yalnızca kullanıcının kendi cihazında tutulur.
+- **Sistem, iradeden dayanıklıdır:** Dürtü anında en zayıf şey iradedir. Bu yüzden uygulama yalnızca sayaç ve söz göstermek yerine erişimi zorlaştırmayı hedefler (yerel DNS filtrelemeli VPN, soğuma süreli Katı Mod, kaçış uygulamalarını engelleme).
+- **Tamamen ücretsiz ve reklamsız:** İnsanların kurtulmaya çalıştığı alışkanlıklar üzerinden abonelik satmak veya temel özellikleri kilitlemek bu projenin anlayışına ters.
+- **Şov değil, dürüst takip:** Yüksek gün sayılarıyla övünmek ya da bir kötü alışkanlığı başka bir yanlışla değiştirmek gibi yaklaşımlardan uzaktır. Amaç kişinin kendiyle dürüstçe yüzleşmesi, tetikleyicilerini görmesi ve istikrarlı bir düzen kurmasıdır.
+- **Veri cihazda kalır:** Kayıtlar, notlar ve engelleme listeleri hiçbir sunucuya gönderilmez; tamamı telefonun yerel hafızasında saklanır.
+- **Kullanıcı onayı ve şeffaf çıkış:** Katı Mod ve engelleme izinleri tamamen kullanıcının kendi isteğiyle açılır. Kapatmak veya kaldırmak için sonsuz kilit değil, dürtü dalgasının geçmesini sağlayan soğuma süresi (cooldown) uygulanır.
+
+*Not: Dini içerik ve ibadet takibi için ayrı bir proje planlandığından GTD genel ve sade bir disiplin aracı olarak tutulur.*
 
 ## Geliştirme İlkeleri (Katkıcılar ve Yapay Zeka Araçları İçin)
 
-Bu projede kod yazarken veya yeni özellik planlarken aşağıdaki sınırlar korunur:
-
-1. **Sade Çekirdek (Scope Creep'e Hayır):** Onlarca yarım özellik eklemek yerine az sayıda temel özelliği (sayaç, kriz müdahalesi, takvim, odak, engelleme) hatasız ve hızlı çalıştırmak önceliktir.
-2. **Önce Mobil (Android):** Ana hedef telefon kullanımıdır; sistem seviyesindeki engelleme ve kilit mekanizmaları Android odaklı tasarlanır.
-3. **Sürtünme Prensibi:** Kötü alışkanlığa giden yolları (kaçış tarayıcıları, anlık silme/kapatma) zorlaştır; iyi alışkanlığa (kriz modu, odak sayacı, günlük kontrol) tek dokunuşla ulaş.
-4. **Ciddi ve Sessiz Arayüz:** Göz yormayan, dikkat dağıtmayan, koyu ve sade bir görsel dil kullanılır.
-5. **Modüler Yapı:** Her özellik kendi klasöründe, tek dosyaya yığılmadan ve okunabilir şekilde geliştirilir.
+1. **Sade çekirdek:** Kullanılmayacak karmaşık özellikler (canlı sohbet, topluluk akışı, gereksiz oyunlaştırma) eklenmez; temel özelliklerin sağlam çalışması önceliklidir.
+2. **Sade Türkçe dil:** Ekrandaki metinler düz ve anlaşılır olur. Gereksiz süslü veya yapay kelimeler yerine herkesin bildiği adlar kullanılır (`Ana Sayfa`, `Takvim`, `Görevler`, `Rehber`, `Ayarlar`).
+3. **Android öncelikli:** Asıl kullanım alanı telefondur. Engelleyici, bildirim ve kilit mekanizmaları dış paket bağımlılığı büyütülmeden doğrudan Android native API'leri (Kotlin) ile yazılır.
+4. **Sürtünme kuralı:** Kötü alışkanlığa giden yollar zahmetli; kriz modu, görev tikleme ve odak sayacı ise tek dokunuşluk olur.
+5. **Temiz arayüz:** Koyu zemin (`#030305`) ve tek vurgu rengi (`#FFC300`) ile sade, dikkat dağıtmayan bir tasarım korunur.
+6. **Modüler yapı:** Her ekran kendi klasöründe tutulur, büyük bileşenler ayrı dosyalara bölünür.
 
 ---
 
-## Özellikler (v1)
-- **İlk Kurulum (`onboarding`):** 3 adımlı hızlı kurulum (başlangıç tarihi taşıma, ana tetikleyiciler ve tek cümlelik kişisel yemin).
-- **Panel (`dashboard`):** Obsidyen zemin üzerinde kutusuz hero temiz süre sayacı, kilometre taşı ilerleme halkası, özet şeridi, günlük tek dokunuş kontrolü (`Temiz / Zorlandım / Bozdum`) ve kişisel manifesto.
-- **Takvim (`calendar`):** Aylık zincir takvimi, gün bazlı durum işaretleme ve son 28 günlük tutarlılık ısı haritası (heatmap).
-- **Protokol (`protocol`):** 25 / 50 / 90 dk Derin Odak zamanlayıcısı ve gece yarısı otomatik yenilenen kategorili günlük disiplin görevleri.
-- **Kriz Modu (`panic`):** 4-4-4-4 animasyonlu kutu nefes egzersizi, kendi yazdığın bırakma sebeplerini sırayla gösteren hatırlatma kartı ve fiziksel aksiyon listesi.
-- **Kalkan & Analiz (`shield`):** Kişisel bırakma sebepleri, tek tıkla kopyalanabilir ücretsiz DNS adresleri, özel domain listesi + Linux `/etc/hosts` dışa aktarımı, tetikleyici analizi, kilometre taşları ve sıfırlama geçmişi.
-- **Kalıcı Yerel Kayıt (`storage`):** Tüm veriler `shared_preferences` ile tamamen cihaz içinde saklanır.
+## Mevcut Özellikler
+
+- **Ana Sayfa (`dashboard`):** Çoklu bağımlılık sayaçları (her biri için ayrı başlangıç tarihi/saati, en iyi seri, günlük kayıt ve sıfırlama geçmişi), isteğe bağlı günlük TL ve dakika girişiyle canlı tasarruf hesabı, 15 dakikalık spam korumalı "Dürtüyü Yendim" kaydı, günlük kontrol (`Temiz / Zorlandım / Bozdum`), günlük görev özeti ve "Neden Başladım?" notu. Aynı gün içinde yanlışlıkla yapılan sıfırlama geri alındığında önceki seri kurtarılır.
+- **Takvim (`calendar`):** Üstte hızlı sayaç değiştirme çubuğu, aylık durum takvimi, tutarlılık yüzdesi ve son 28 gün ısı haritası.
+- **Görevler (`protocol`):** 25 / 50 / 90 dk hazır seçenekli ve 1–360 dk özel süreli odak zamanlayıcısı; gece yarısı otomatik sıfırlanan, dinamik kategori ekleme/silme destekli günlük görev listesi.
+- **Rehber (`guide`):** Tamamen çevrimdışı okunabilen, kısa ve pratik başlıklar (dürtü dalgası, kaçış yollarını kilitleme, gece telefon kuralı, HALT kontrolü vb.).
+- **Kriz Modu (`panic`):** 4-4-4-4 nefes egzersizi, kayıtlı bırakma sebepleri ve hemen uygulanacak fiziksel adımlar.
+- **Ayarlar (`shield`):**
+  - **Katı Mod:** Cihaz Yöneticisi (`DeviceAdmin`) ve Erişilebilirlik Servisi (`AccessibilityService`) kullanarak soğuma süreli silme/değişiklik koruması ve seçilen kaçış uygulamalarını (tarayıcı, VPN, sosyal medya vb.) engelleme.
+  - **Yerel Site Engelleyici:** Dışarıya veri göndermeyen, yalnızca cihaz içi DNS sorgularını filtreleyen Android `VpnService`. Özel engelleme listesine eklenen alan adlarını (ve alt domainlerini) anında engeller.
+  - **Hatırlatıcılar:** Android `AlarmManager` tabanlı sabah, akşam ve riskli saat bildirimleri (telefon yeniden başladığında otomatik yeniden kurulur) ve test bildirimi.
+  - **Sayaç ve Tercihler:** Seriyi sıfırlamadan başlangıç tarihi/saati, ana tetikleyiciler ve ana not güncelleme; bırakma sebepleri, hazır ücretsiz DNS adresleri, hosts çıktısı, tetikleyici analizi, hedefler ve sıfırlama geçmişi.
 
 ## Klasör Yapısı
+
 ```text
+android/app/src/main/kotlin/com/example/get_the_discipline/
+├── MainActivity.kt               # Flutter <-> Android MethodChannel köprüsü (gtd/native)
+├── GtdVpnService.kt              # Yerel DNS tabanlı özel site engelleyici
+├── ReminderScheduler.kt          # Günlük yerel hatırlatıcı planlayıcı
+├── ReminderReceiver.kt           # Bildirim gösterimi ve boot sonrası yeniden kurulum
+├── StrictModeManager.kt          # Katı Mod ayarları, soğuma süresi ve engelli uygulama listesi
+├── GtdDeviceAdminReceiver.kt     # Kaldırma koruması (DeviceAdmin)
+└── GtdAccessibilityService.kt    # Kaçış uygulamaları ve ayar koruma servisi
+
 lib/
 ├── main.dart
 ├── core/
 │   ├── models/gtd_models.dart
+│   ├── services/native_bridge.dart
 │   ├── state/gtd_controller.dart
 │   ├── storage/local_storage.dart
-│   └── theme/app_theme.dart
+│   └── theme/
+│       ├── addiction_switcher.dart
+│       └── app_theme.dart
 └── features/
     ├── calendar/calendar_screen.dart
     ├── dashboard/
     │   ├── dashboard_screen.dart
     │   └── widgets/streak_ring.dart
+    ├── guide/guide_screen.dart
     ├── onboarding/onboarding_screen.dart
     ├── panic/panic_screen.dart
     ├── protocol/protocol_screen.dart
     ├── shell/main_shell.dart
-    └── shield/shield_screen.dart
+    └── shield/
+        ├── shield_screen.dart
+        └── strict_mode_card.dart
 ```
 
-## Kurulum ve Çalıştırma (Fedora Linux / Android)
+## Derleme ve Kurulum
+
+`main` branch'ine yapılan her kod değişikliğinde GitHub Actions (`.github/workflows/build-apk.yml`) otomatik olarak `android-arm64` release APK üretip **Releases** bölümüne `gtd-latest.apk` adıyla yükler.
+
+Yerelde çalıştırmak için:
 
 ```bash
-cd get-the-discipline
-flutter create --platforms=linux,android --project-name get_the_discipline .
 flutter pub get
-flutter run -d linux
+flutter run
 ```
 
 Testleri çalıştırmak için:
+
 ```bash
 flutter test
 ```
+
+*Not: GitHub Secrets altında keystore bilgileri tanımlıysa APK sabit release anahtarıyla, tanımlı değilse geçici debug anahtarıyla imzalanır.*
+
+## Teknik Kısıtlar
+
+- **Yerel VPN site engelleyici:** Telefonun sistem ayarlarındaki *Özel DNS* seçeneği `Kapalı` veya `Otomatik` olmalıdır. Tarayıcı içi güvenli DNS (DoH) veya dahili VPN kullanan uygulamalar (ör. Opera) yerel DNS filtresini atlayabilir; bu uygulamaları Katı Mod üzerinden engellemek önerilir.
+- **Play Store dışı APK kurulumu (Android 13+):** Erişilebilirlik iznini açarken Android *Kısıtlı ayar* uyarısı verirse, *Ayarlar → Uygulamalar → Get The Discipline → Sağ üst üç nokta (⋮) → Kısıtlı ayarlara izin ver* adımından sonra tekrar aktif edilebilir.
