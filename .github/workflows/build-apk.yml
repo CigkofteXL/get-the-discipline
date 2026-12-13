@@ -30,6 +30,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Gradle önbelleği yükle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Flutter (stable) kur
         uses: subosito/flutter-action@v2
         with:
@@ -39,9 +49,31 @@ jobs:
       - name: Paketleri yükle
         run: flutter pub get
 
-      - name: Android APK derle
+      - name: Sabit imza (keystore) hazırla
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          flutter build apk --release
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > android/app/upload-keystore.jks
+            {
+              printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+              printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'storeFile=upload-keystore.jks\n'
+            } > android/key.properties
+            echo "mode=Sabit Keystore (Release — veriler korunur)" >> "$GITHUB_OUTPUT"
+          else
+            echo "Keystore secretleri eksik; geçici debug imzası kullanılacak."
+            echo "mode=Geçici Debug (Keystore secretleri henüz eklenmedi)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Android APK derle (arm64)
+        run: |
+          flutter build apk --release --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/gtd-latest.apk
 
       - name: Derleme zamanını al
@@ -68,8 +100,9 @@ jobs:
           tag_name: latest-build
           name: "GTD Son Test APK"
           body: |
-            Otomatik derlenen son test sürümü.
+            Otomatik derlenen son test sürümü (`android-arm64`).
             - **Tarih:** ${{ steps.meta.outputs.build_time }} (TR)
+            - **İmza:** ${{ steps.signing.outputs.mode }}
             - **Commit:** `${{ github.sha }}`
             - **Son değişiklik:** ${{ github.event.head_commit.message || 'Manuel derleme' }}
           draft: false
