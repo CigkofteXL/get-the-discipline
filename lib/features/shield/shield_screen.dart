@@ -25,13 +25,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
     super.dispose();
   }
 
-  void _toast(String message) {
+  void _toast(String msg) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-      ),
+      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
     );
   }
 
@@ -55,14 +52,18 @@ class _ShieldScreenState extends State<ShieldScreen> {
     _reasonController.clear();
   }
 
-  Future<void> _pickStreakStartDateTime() async {
+  Future<void> _pickStreakStart() async {
     final now = DateTime.now();
+    final minDate = now.subtract(const Duration(days: 3650));
     final current = widget.controller.streakStart;
+    final initialDate = current.isAfter(now)
+        ? now
+        : (current.isBefore(minDate) ? minDate : current);
 
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: current.isAfter(now) ? now : current,
-      firstDate: now.subtract(const Duration(days: 3650)),
+      initialDate: initialDate,
+      firstDate: minDate,
       lastDate: now,
       builder: (context, child) {
         return Theme(
@@ -82,7 +83,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
 
     final pickedTime = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(current),
+      initialTime: TimeOfDay.fromDateTime(initialDate),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -107,7 +108,198 @@ class _ShieldScreenState extends State<ShieldScreen> {
       pickedTime.minute,
     );
     widget.controller.updateStreakStart(combined);
+    HapticFeedback.selectionClick();
     _toast('Başlangıç tarihi güncellendi.');
+  }
+
+  void _openTriggersSheet() {
+    final selected = Set<String>.from(widget.controller.primaryTriggers);
+    if (selected.isEmpty) {
+      selected.add(kTriggers.first);
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtdColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: GtdColors.borderStrong),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ANA TETİKLEYİCİLER',
+                    style: GtdText.label(color: GtdColors.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Seni en çok zorlayan durumları seç. Serin sıfırlanmaz.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: GtdColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: kTriggers.map((trigger) {
+                      final isSelected = selected.contains(trigger);
+                      return GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setSheet(() {
+                            if (isSelected && selected.length > 1) {
+                              selected.remove(trigger);
+                            } else {
+                              selected.add(trigger);
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? GtdColors.accentSoft
+                                : GtdColors.surface,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: isSelected
+                                  ? GtdColors.accent
+                                  : GtdColors.borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            trigger,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected
+                                  ? GtdColors.textPrimary
+                                  : GtdColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        widget.controller
+                            .updatePrimaryTriggers(selected.toList());
+                        Navigator.of(ctx).pop();
+                        _toast('Tetikleyiciler güncellendi.');
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: GtdColors.textPrimary,
+                        foregroundColor: GtdColors.bg,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: const Text(
+                        'KAYDET',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openMainNoteSheet() {
+    String draft = widget.controller.manifesto;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtdColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: GtdColors.borderStrong),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 22,
+            right: 22,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'NEDEN BAŞLADIM?',
+                style: GtdText.label(color: GtdColors.accent),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Ana sayfada ve kriz anında karşına çıkacak ana notun.',
+                style: TextStyle(fontSize: 12, color: GtdColors.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                initialValue: widget.controller.manifesto,
+                maxLines: 4,
+                onChanged: (v) => draft = v,
+                style: const TextStyle(
+                  color: GtdColors.textPrimary,
+                  height: 1.5,
+                ),
+                decoration: gtdInputDecoration('Neden başladın?'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    widget.controller.updateManifesto(draft);
+                    Navigator.of(ctx).pop();
+                    _toast('Ana not güncellendi.');
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: GtdColors.textPrimary,
+                    foregroundColor: GtdColors.bg,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'KAYDET',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   String _formatDate(DateTime dt) {
@@ -132,110 +324,32 @@ class _ShieldScreenState extends State<ShieldScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
-        // General Settings (replaces reopening onboarding)
+        // Counter & Preferences (replaces replay onboarding)
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'TEMEL AYARLAR'),
+              const GtdSectionHeader(title: 'SAYAÇ VE TERCİHLER'),
               const SizedBox(height: 12),
-              InkWell(
-                onTap: _pickStreakStartDateTime,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 13,
-                  ),
-                  decoration: BoxDecoration(
-                    color: GtdColors.bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: GtdColors.borderSubtle),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.schedule_rounded,
-                        size: 18,
-                        color: GtdColors.accent,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Başlangıç Tarihi',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: GtdColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _formatDate(c.streakStart),
-                              style: GtdText.mono(
-                                size: 11.5,
-                                color: GtdColors.textSecondary,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Text(
-                        'Değiştir',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: GtdColors.accent,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              _settingRow(
+                icon: Icons.schedule_rounded,
+                title: 'Başlangıç Tarihi ve Saati',
+                value: _formatDate(c.streakStart),
+                onTap: _pickStreakStart,
               ),
-              const SizedBox(height: 14),
-              Text('ANA TETİKLEYİCİLERİN', style: GtdText.label(size: 10)),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: kTriggers.map((trigger) {
-                  final selected = c.primaryTriggers.contains(trigger);
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      c.togglePrimaryTrigger(trigger);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? GtdColors.accentSoft : GtdColors.bg,
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: selected
-                              ? GtdColors.accent
-                              : GtdColors.borderSubtle,
-                        ),
-                      ),
-                      child: Text(
-                        trigger,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: selected
-                              ? GtdColors.accent
-                              : GtdColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+              _settingRow(
+                icon: Icons.bolt_rounded,
+                title: 'Ana Tetikleyiciler',
+                value: c.primaryTriggers.join(', '),
+                onTap: _openTriggersSheet,
+              ),
+              const SizedBox(height: 8),
+              _settingRow(
+                icon: Icons.edit_note_rounded,
+                title: 'Neden Başladım? (Ana Not)',
+                value: c.manifesto,
+                onTap: _openMainNoteSheet,
               ),
             ],
           ),
@@ -344,7 +458,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // DNS Block Guide Card
+        // DNS Blocking Card
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,11 +579,6 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
-              const SizedBox(height: 6),
-              const Text(
-                'Not: Şimdilik yalnızca liste olarak kaydedilir. Android içi otomatik site engelleme yerel VPN servisi ile eklenecek.',
-                style: TextStyle(fontSize: 11.5, color: GtdColors.textMuted),
-              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -482,7 +591,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         color: GtdColors.textPrimary,
                       ),
                       decoration:
-                          gtdInputDecoration('Site ekle (örn. example.com)'),
+                          gtdInputDecoration('Domain ekle (örn. example.com)'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -552,11 +661,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     final hostsText = domains
                         .map((d) => '0.0.0.0 $d\n0.0.0.0 www.$d')
                         .join('\n');
-                    _copy(hostsText, 'hosts listesi');
+                    _copy(hostsText, 'hosts bloğu');
                   },
-                  icon: const Icon(Icons.copy_all_rounded, size: 15),
+                  icon: const Icon(Icons.terminal_rounded, size: 15),
                   label: const Text(
-                    'Hosts Listesi Olarak Kopyala',
+                    'Hosts Bloğunu Kopyala',
                     style: TextStyle(fontSize: 12.5),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -581,9 +690,36 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               const GtdSectionHeader(title: 'TETİKLEYİCİ ANALİZİ'),
               const SizedBox(height: 10),
+              if (c.primaryTriggers.isNotEmpty) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: c.primaryTriggers.map((t) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GtdColors.accentSoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        t,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: GtdColors.accent,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+              ],
               if (sortedTriggers.isEmpty)
                 const Text(
-                  'Henüz bozulma kaydı yok. Temiz ilerliyorsun.',
+                  'Henüz sıfırlama kaydı yok. Temiz ilerliyorsun.',
                   style: TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
@@ -726,11 +862,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'BOZULMA GEÇMİŞİ'),
+              const GtdSectionHeader(title: 'SIFIRLAMA GEÇMİŞİ'),
               const SizedBox(height: 12),
               if (relapses.isEmpty)
                 const Text(
-                  'Temiz sayfa. Hiç bozulma kaydı bulunmuyor.',
+                  'Temiz sayfa. Hiç sıfırlama kaydı bulunmuyor.',
                   style: TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
@@ -795,6 +931,62 @@ class _ShieldScreenState extends State<ShieldScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _settingRow({
+    required IconData icon,
+    required String title,
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: GtdColors.bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: GtdColors.borderSubtle),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: GtdColors.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: GtdColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: GtdColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: GtdColors.textMuted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
