@@ -49,6 +49,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _displayedMonth = DateTime(now.year, now.month, 1);
   }
 
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
+    );
+  }
+
   void _changeMonth(int delta) {
     HapticFeedback.selectionClick();
     setState(() {
@@ -62,8 +69,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _openDayStatusSheet(DateTime date) {
     final current = widget.controller.statusForDate(date);
-    final label =
-        '${date.day} ${_months[date.month - 1]} ${date.year}';
+    final label = '${date.day} ${_months[date.month - 1]} ${date.year}';
 
     showModalBottomSheet<void>(
       context: context,
@@ -124,8 +130,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   width: double.infinity,
                   child: TextButton(
                     onPressed: () {
-                      widget.controller.setDayStatus(date, null);
+                      final restored = widget.controller.setDayStatus(
+                        date,
+                        null,
+                      );
                       Navigator.of(ctx).pop();
+                      if (restored && mounted) {
+                        _toast('Kayıt temizlendi. Önceki süren geri yüklendi.');
+                      }
                     },
                     style: TextButton.styleFrom(
                       foregroundColor: GtdColors.textMuted,
@@ -155,8 +167,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return InkWell(
       onTap: () {
         HapticFeedback.selectionClick();
-        widget.controller.setDayStatus(date, status);
+        final restored = widget.controller.setDayStatus(date, status);
         Navigator.of(ctx).pop();
+        if (restored && mounted) {
+          _toast('Gün güncellendi. Önceki süren geri yüklendi.');
+        }
       },
       borderRadius: BorderRadius.circular(14),
       child: Container(
@@ -417,7 +432,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         const SizedBox(height: 16),
 
-        // 28-Day Chain Heatmap (GitHub style)
+        // 28-Day Chain Heatmap
         GtdCard(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -440,7 +455,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             if (st == DayStatus.clean) {
                               cellColor = GtdColors.accent;
                             } else if (st == DayStatus.tough) {
-                              cellColor = GtdColors.accent.withValues(alpha: 0.45);
+                              cellColor =
+                                  GtdColors.accent.withValues(alpha: 0.45);
                             } else if (st == DayStatus.relapse) {
                               cellColor = GtdColors.danger;
                             }
