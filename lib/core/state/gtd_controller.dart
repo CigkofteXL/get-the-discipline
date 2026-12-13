@@ -29,6 +29,9 @@ class GtdController extends ChangeNotifier {
   bool _vpnRunning = false;
   int _vpnBlockedCount = 0;
 
+  // Native Strict Mode status
+  StrictModeStatus _strictMode = const StrictModeStatus.initial();
+
   // Focus Timer
   int _focusPresetMinutes = 50;
   int _focusSecondsLeft = 50 * 60;
@@ -41,6 +44,8 @@ class GtdController extends ChangeNotifier {
   bool get isAndroidNativeSupported => _native.isSupported;
   bool get vpnRunning => _vpnRunning;
   int get vpnBlockedCount => _vpnBlockedCount;
+  StrictModeStatus get strictMode => _strictMode;
+  bool get isStrictModeLocked => _strictMode.enabled;
   List<ReminderConfig> get reminders => List.unmodifiable(_data.reminders);
 
   List<AddictionTracker> get addictions => List.unmodifiable(_data.addictions);
@@ -178,11 +183,28 @@ class GtdController extends ChangeNotifier {
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _tickCount += 1;
       _checkDayRollover();
+      _tickStrictCountdown();
       _syncElapsed(persistIfBest: true);
       if (_vpnRunning && _tickCount % 5 == 0) {
         unawaited(refreshVpnStatus());
       }
+      if (_strictMode.enabled && _tickCount % 5 == 0) {
+        unawaited(refreshStrictModeStatus());
+      }
     });
+  }
+
+  void _tickStrictCountdown() {
+    if (!_strictMode.isUnlockCountdownActive) return;
+    final diffMs =
+        _strictMode.unlockAtMillis - DateTime.now().millisecondsSinceEpoch;
+    final nextSec = diffMs <= 0 ? 0 : (diffMs + 999) ~/ 1000;
+    if (nextSec != _strictMode.remainingUnlockSeconds) {
+      _strictMode = _strictMode.copyWith(remainingUnlockSeconds: nextSec);
+    }
+    if (nextSec == 0) {
+      unawaited(refreshStrictModeStatus());
+    }
   }
 
   Future<void> _syncNativeOnStart() async {
@@ -190,6 +212,7 @@ class GtdController extends ChangeNotifier {
     await _native.updateBlockedDomains(_data.blockedDomains);
     await _syncRemindersNative();
     await refreshVpnStatus();
+    await refreshStrictModeStatus();
   }
 
   Future<void> _syncRemindersNative() async {
@@ -215,7 +238,16 @@ class GtdController extends ChangeNotifier {
   Future<bool> toggleVpn() async {
     if (!_native.isSupported) return false;
     if (_vpnRunning) {
-      await _native.stopVpn();
+      if (_strictMode.enabled) {
+        await refreshStrictModeStatus();
+        if (_strictMode.enabled) return true;
+      }
+      final stopped = await _native.stopVpn();
+      if (!stopped) {
+        await refreshVpnStatus();
+        await refreshStrictModeStatus();
+        return _vpnRunning;
+      }
       _vpnRunning = false;
       notifyListeners();
       return false;
@@ -229,6 +261,75 @@ class GtdController extends ChangeNotifier {
     }
     return _vpnRunning;
   }
+
+  // ==================== STRICT MODE ====================
+  Future<void> refreshStrictModeStatus() async {
+    if (!_native.isSupported) return;
+    _strictMode = await _native.getStrictModeStatus();
+    notifyListeners();
+  }
+
+  Future<bool> requestDeviceAdmin() async {
+    final ok = await _native.requestDeviceAdmin();
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> removeDeviceAdmin() async {
+    final ok = await _native.removeDeviceAdmin();
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> openAccessibilitySettings() =>
+      _native.openAccessibilitySettings();
+
+  Future<bool> openAppDetailsSettings() => _native.openAppDetailsSettings();
+
+  Future<bool> enableStrictMode() async {
+    final ok = await _native.enableStrictMode();
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> requestStrictUnlock() async {
+    final ok = await _native.requestStrictUnlock();
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> cancelStrictUnlock() async {
+    final ok = await _native.cancelStrictUnlock();
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> setStrictCooldown(int minutes) async {
+    final ok = await _native.setStrictCooldown(minutes);
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> setStrictBlockSettings(bool block) async {
+    final ok = await _native.setStrictBlockSettings(block);
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> addBlockedPackage(String packageName) async {
+    final ok = await _native.addBlockedPackage(packageName);
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<bool> removeBlockedPackage(String packageName) async {
+    final ok = await _native.removeBlockedPackage(packageName);
+    await refreshStrictModeStatus();
+    return ok;
+  }
+
+  Future<List<InstalledAppInfo>> getInstalledApps() =>
+      _native.getInstalledApps();
 
   /// Returns false if Android denied the notification permission.
   Future<bool> toggleReminder(int id, bool enabled) async {
@@ -679,11 +780,14 @@ class GtdController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void removeBlockedDomain(String domain) {
-    _data.blockedDomains.remove(domain);
+  bool removeBlockedDomain(String domain) {
+    if (_strictMode.enabled) return false;
+    final removed = _data.blockedDomains.remove(domain);
+    if (!removed) return false;
     _persist();
     unawaited(_native.updateBlockedDomains(_data.blockedDomains));
     notifyListeners();
+    return true;
   }
 
   void setFocusPreset(int minutes) {
