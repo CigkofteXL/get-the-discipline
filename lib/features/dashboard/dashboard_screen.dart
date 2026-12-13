@@ -25,7 +25,25 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  void _openAddictionSheet(BuildContext context, {AddictionTracker? existing}) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtdColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: GtdColors.borderStrong),
+      ),
+      builder: (_) => _AddictionEditorSheet(
+        controller: controller,
+        existing: existing,
+        onMessage: (msg) => _toast(context, msg),
+      ),
+    );
+  }
+
   void _openRelapseSheet(BuildContext context) {
+    final active = controller.activeAddiction;
     String selectedTrigger = controller.primaryTriggers.isNotEmpty
         ? controller.primaryTriggers.first
         : kTriggers.first;
@@ -67,7 +85,7 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'SIFIRLAMA KAYDI',
+                      'SIFIRLAMA KAYDI · ${active.name.toUpperCase()}',
                       style: GtdText.label(color: GtdColors.danger),
                     ),
                     const SizedBox(height: 6),
@@ -179,7 +197,7 @@ class DashboardScreen extends StatelessWidget {
                               Navigator.of(ctx).pop();
                               _toast(
                                 context,
-                                'Kayıt alındı. Yeni seri şimdi başladı.',
+                                '${active.name} sıfırlandı. Yeni seri şimdi başladı.',
                               );
                             },
                             style: ElevatedButton.styleFrom(
@@ -283,8 +301,22 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  String _formatLiveInline(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final days = d.inDays;
+    final hours = d.inHours % 24;
+    final minutes = d.inMinutes % 60;
+    final seconds = d.inSeconds % 60;
+    if (days > 0) {
+      return '${days}g ${two(hours)}:${two(minutes)}:${two(seconds)}';
+    }
+    return '${two(hours)}:${two(minutes)}:${two(seconds)}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final addictions = controller.addictions;
+    final active = controller.activeAddiction;
     final elapsed = controller.elapsed;
     final days = elapsed.inDays;
     final hours = elapsed.inHours % 24;
@@ -304,34 +336,37 @@ class DashboardScreen extends StatelessWidget {
     final nextM = controller.nextMilestone;
     final todayStatus = controller.todayStatus;
 
+    final hasActiveSavings =
+        active.dailyMoneyCost > 0 || active.dailyMinutesSpent > 0;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 108),
       children: [
-        // ==================== HERO COUNTER ====================
+        // ==================== HERO COUNTER (ACTIVE) ====================
         Column(
           children: [
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
               decoration: BoxDecoration(
                 color: GtdColors.accentSoft,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: GtdColors.accent.withValues(alpha: 0.35),
+                  color: GtdColors.accent.withValues(alpha: 0.4),
                 ),
               ),
               child: Text(
-                controller.currentRank.title,
+                '${active.name.toUpperCase()} · ${controller.currentRank.title}',
                 style: GtdText.label(
                   size: 10,
                   color: GtdColors.accent,
-                  letterSpacing: 2.0,
+                  letterSpacing: 1.8,
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             StreakRing(
-              size: 242,
+              size: 232,
               progress: controller.nextMilestoneProgress,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -340,7 +375,7 @@ class DashboardScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     '$days',
-                    style: GtdText.display(size: 72, letterSpacing: -2.5),
+                    style: GtdText.display(size: 68, letterSpacing: -2.5),
                   ),
                   Text(
                     'GÜN',
@@ -350,7 +385,7 @@ class DashboardScreen extends StatelessWidget {
                       letterSpacing: 3.0,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Text(
                     '${two(hours)}:${two(minutes)}:${two(seconds)}',
                     style: GtdText.mono(
@@ -362,7 +397,7 @@ class DashboardScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               'Sonraki hedef · ${nextM.title} (${nextM.days}g) · %${(controller.nextMilestoneProgress * 100).round()}',
               style: const TextStyle(
@@ -370,7 +405,7 @@ class DashboardScreen extends StatelessWidget {
                 color: GtdColors.textMuted,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
@@ -438,7 +473,159 @@ class DashboardScreen extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 22),
+
+        // ==================== ALL ADDICTION COUNTERS ====================
+        GtdCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: 'SAYAÇLARIM (${addictions.length})',
+                trailing: InkWell(
+                  onTap: () => _openAddictionSheet(context),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GtdColors.accentSoft,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: GtdColors.accent.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: const Text(
+                      '+ Ekle',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: GtdColors.accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...addictions.map((tracker) {
+                final selected = tracker.id == active.id;
+                final trackerElapsed = controller.elapsedFor(tracker);
+                final savedMoney = controller.savedMoneyFor(tracker);
+                final savedMins = controller.savedMinutesFor(tracker);
+                final savingsParts = <String>[
+                  if (tracker.dailyMoneyCost > 0) formatMoneyTl(savedMoney),
+                  if (tracker.dailyMinutesSpent > 0)
+                    formatMinutesCompact(savedMins),
+                ];
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      controller.selectAddiction(tracker.id);
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? GtdColors.surfaceHighlight
+                            : GtdColors.bg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? GtdColors.accent.withValues(alpha: 0.7)
+                              : GtdColors.borderSubtle,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: selected
+                                  ? GtdColors.accent
+                                  : GtdColors.borderStrong,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tracker.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: GtdColors.textPrimary,
+                                  ),
+                                ),
+                                if (savingsParts.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${savingsParts.join(' · ')} tasarruf',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: GtdColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatLiveInline(trackerElapsed),
+                            style: GtdText.mono(
+                              size: 12.5,
+                              weight: FontWeight.w600,
+                              color: selected
+                                  ? GtdColors.accent
+                                  : GtdColors.textSecondary,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            onPressed: () => _openAddictionSheet(
+                              context,
+                              existing: tracker,
+                            ),
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              size: 16,
+                              color: GtdColors.textMuted,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
 
         // ==================== SUMMARY STRIP ====================
         GtdCard(
@@ -471,6 +658,72 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
+        // ==================== MONEY & TIME SAVED ====================
+        GtdCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: 'TOPLAM TASARRUF',
+                trailing: InkWell(
+                  onTap: () => _openAddictionSheet(context, existing: active),
+                  child: Text(
+                    controller.hasAnySavingsConfig
+                        ? 'Düzenle'
+                        : 'Maliyet ekle →',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: GtdColors.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StripStat(
+                      label: 'PARA TASARRUFU',
+                      value: formatMoneyTl(controller.totalSavedMoney),
+                      accent: true,
+                    ),
+                  ),
+                  Container(width: 1, height: 28, color: GtdColors.borderSubtle),
+                  Expanded(
+                    child: _StripStat(
+                      label: 'ZAMAN TASARRUFU',
+                      value: formatMinutesCompact(controller.totalSavedMinutes),
+                    ),
+                  ),
+                ],
+              ),
+              if (addictions.length > 1 && hasActiveSavings) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '${active.name}: ${formatMoneyTl(controller.savedMoneyFor(active))} · ${formatMinutesCompact(controller.savedMinutesFor(active))}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: GtdColors.textMuted,
+                  ),
+                ),
+              ] else if (!controller.hasAnySavingsConfig) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'Her sayaç için günlük harcanan TL veya dakikayı girerek biriken tasarrufunu canlı gör.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: GtdColors.textMuted,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
         // ==================== DAILY CHECK-IN ====================
         GtdCard(
           padding: const EdgeInsets.all(18),
@@ -478,7 +731,9 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'GÜNLÜK KONTROL',
+                title: addictions.length > 1
+                    ? 'GÜNLÜK KONTROL · ${active.name.toUpperCase()}'
+                    : 'GÜNLÜK KONTROL',
                 trailing: InkWell(
                   onTap: onOpenCalendarTab,
                   child: const Text(
@@ -692,6 +947,428 @@ class DashboardScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AddictionEditorSheet extends StatefulWidget {
+  const _AddictionEditorSheet({
+    required this.controller,
+    required this.onMessage,
+    this.existing,
+  });
+
+  final GtdController controller;
+  final AddictionTracker? existing;
+  final void Function(String message) onMessage;
+
+  @override
+  State<_AddictionEditorSheet> createState() => _AddictionEditorSheetState();
+}
+
+class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _moneyController;
+  late final TextEditingController _minutesController;
+  late DateTime _streakStart;
+  bool _startChanged = false;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _nameController = TextEditingController(text: e?.name ?? '');
+    _moneyController = TextEditingController(
+      text: e != null && e.dailyMoneyCost > 0
+          ? (e.dailyMoneyCost == e.dailyMoneyCost.roundToDouble()
+              ? e.dailyMoneyCost.round().toString()
+              : e.dailyMoneyCost.toString())
+          : '',
+    );
+    _minutesController = TextEditingController(
+      text: e != null && e.dailyMinutesSpent > 0
+          ? e.dailyMinutesSpent.toString()
+          : '',
+    );
+    _streakStart = e?.streakStart ?? DateTime.now();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _moneyController.dispose();
+    _minutesController.dispose();
+    super.dispose();
+  }
+
+  String _formatDateTime(DateTime dt) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(dt.day)}.${two(dt.month)}.${dt.year} · ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  Future<void> _pickStartDateTime() async {
+    final now = DateTime.now();
+    final minDate = now.subtract(const Duration(days: 3650));
+    final initial = _streakStart.isAfter(now)
+        ? now
+        : (_streakStart.isBefore(minDate) ? minDate : _streakStart);
+
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: minDate,
+      lastDate: now,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: GtdColors.accent,
+              onPrimary: GtdColors.bg,
+              surface: GtdColors.surfaceElevated,
+              onSurface: GtdColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: GtdColors.accent,
+              onPrimary: GtdColors.bg,
+              surface: GtdColors.surfaceElevated,
+              onSurface: GtdColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (pickedTime == null || !mounted) return;
+
+    setState(() {
+      _streakStart = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        pickedTime.hour,
+        pickedTime.minute,
+      );
+      _startChanged = true;
+    });
+  }
+
+  void _save() {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      widget.onMessage('Sayaç adı boş olamaz.');
+      return;
+    }
+    final rawMoney = _moneyController.text.trim().replaceAll(',', '.');
+    final money = double.tryParse(rawMoney) ?? 0;
+    final minutes = int.tryParse(_minutesController.text.trim()) ?? 0;
+
+    if (_isEdit) {
+      widget.controller.updateAddiction(
+        id: widget.existing!.id,
+        name: name,
+        streakStart: _startChanged ? _streakStart : null,
+        dailyMoneyCost: money,
+        dailyMinutesSpent: minutes,
+      );
+      Navigator.of(context).pop();
+      widget.onMessage('"$name" güncellendi.');
+    } else {
+      widget.controller.addAddiction(
+        name: name,
+        streakStart: _streakStart,
+        dailyMoneyCost: money,
+        dailyMinutesSpent: minutes,
+      );
+      Navigator.of(context).pop();
+      widget.onMessage('"$name" sayacı eklendi.');
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final target = widget.existing;
+    if (target == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: GtdColors.surfaceElevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: GtdColors.borderStrong),
+          ),
+          title: Text(
+            'SAYACI SİL',
+            style: GtdText.label(color: GtdColors.danger),
+          ),
+          content: Text(
+            '"${target.name}" sayacı ve bu sayaca ait geçmiş kayıtlar silinsin mi?',
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: GtdColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: TextButton.styleFrom(
+                foregroundColor: GtdColors.textSecondary,
+              ),
+              child: const Text('Vazgeç'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: GtdColors.danger,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
+              ),
+              child: const Text(
+                'Sil',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      widget.controller.deleteAddiction(target.id);
+      Navigator.of(context).pop();
+      widget.onMessage('"${target.name}" silindi.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canDelete = _isEdit && widget.controller.addictions.length > 1;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 22,
+        right: 22,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 26,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: GtdColors.borderStrong,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              _isEdit ? 'SAYACI DÜZENLE' : 'YENİ SAYAÇ EKLE',
+              style: GtdText.label(color: GtdColors.accent),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _nameController,
+              maxLength: 28,
+              style: const TextStyle(color: GtdColors.textPrimary),
+              decoration: gtdInputDecoration('Örn: Sigara, Kumar, Sosyal Medya'),
+            ),
+            if (!_isEdit) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: kAddictionPresets.map((preset) {
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _nameController.text = preset;
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GtdColors.surface,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: GtdColors.borderSubtle),
+                      ),
+                      child: Text(
+                        preset,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: GtdColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+            ] else
+              const SizedBox(height: 8),
+            InkWell(
+              onTap: _pickStartDateTime,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: GtdColors.bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GtdColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_rounded,
+                      size: 18,
+                      color: GtdColors.accent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Başlangıç Tarihi ve Saati',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: GtdColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatDateTime(_streakStart),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: GtdColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: GtdColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'GÜNLÜK MALİYET (TL)',
+                        style: GtdText.label(size: 9.5, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _moneyController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                        ],
+                        style: const TextStyle(color: GtdColors.textPrimary),
+                        decoration: gtdInputDecoration('Opsiyonel (örn. 80)'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'GÜNLÜK SÜRE (DK)',
+                        style: GtdText.label(size: 9.5, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _minutesController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        style: const TextStyle(color: GtdColors.textPrimary),
+                        decoration: gtdInputDecoration('Opsiyonel (örn. 60)'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _save,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: GtdColors.textPrimary,
+                  foregroundColor: GtdColors.bg,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+                child: Text(
+                  _isEdit ? 'DEĞİŞİKLİKLERİ KAYDET' : 'SAYACI EKLE',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+            if (canDelete) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: _confirmDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: GtdColors.danger,
+                  ),
+                  child: const Text('Bu Sayacı Sil'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
