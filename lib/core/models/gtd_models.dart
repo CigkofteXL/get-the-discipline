@@ -5,6 +5,16 @@ const List<String> kDefaultTaskCategories = [
   'İrade',
 ];
 
+const List<String> kAddictionPresets = [
+  'PMO',
+  'Sosyal Medya',
+  'YouTube',
+  'Sigara',
+  'Kumar',
+  'Oyun',
+  'Şeker / Abur Cubur',
+];
+
 String normalizeTaskCategory(String raw) {
   switch (raw.trim()) {
     case 'beden':
@@ -19,6 +29,52 @@ String normalizeTaskCategory(String raw) {
       final trimmed = raw.trim();
       return trimmed.isEmpty ? 'İrade' : trimmed;
   }
+}
+
+String formatDurationCompact(int totalSeconds) {
+  final safe = totalSeconds < 0 ? 0 : totalSeconds;
+  if (safe < 60) return '$safe sn';
+  final d = safe ~/ 86400;
+  final h = (safe % 86400) ~/ 3600;
+  final m = (safe % 3600) ~/ 60;
+  if (d > 0) {
+    return h > 0 ? '${d}g ${h}s' : '$d gün';
+  }
+  if (h > 0) {
+    return m > 0 ? '${h}s ${m}dk' : '$h saat';
+  }
+  return '$m dk';
+}
+
+String formatMinutesCompact(int totalMinutes) {
+  final safe = totalMinutes < 0 ? 0 : totalMinutes;
+  if (safe < 60) return '$safe dk';
+  final d = safe ~/ 1440;
+  final h = (safe % 1440) ~/ 60;
+  final m = safe % 60;
+  if (d > 0) {
+    return h > 0 ? '${d}g ${h}s' : '$d gün';
+  }
+  return m > 0 ? '${h}s ${m}dk' : '$h saat';
+}
+
+String formatMoneyTl(double amount) {
+  if (amount <= 0) return '0 TL';
+  if (amount < 10) {
+    final fixed = amount.toStringAsFixed(1);
+    final clean = fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
+    return '$clean TL';
+  }
+  final rounded = amount.round().toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < rounded.length; i++) {
+    final fromRight = rounded.length - i;
+    if (i > 0 && fromRight % 3 == 0) {
+      buffer.write('.');
+    }
+    buffer.write(rounded[i]);
+  }
+  return '${buffer.toString()} TL';
 }
 
 enum DayStatus { clean, tough, relapse }
@@ -105,6 +161,107 @@ class RelapseEntry {
   }
 }
 
+class AddictionTracker {
+  AddictionTracker({
+    required this.id,
+    required this.name,
+    required this.streakStart,
+    this.bestStreakSeconds = 0,
+    this.previousStreakStart,
+    this.previousStreakDayKey,
+    this.dailyMoneyCost = 0,
+    this.dailyMinutesSpent = 0,
+    Map<String, DayStatus>? dayLogs,
+    List<RelapseEntry>? relapses,
+  })  : dayLogs = dayLogs ?? {},
+        relapses = relapses ?? [];
+
+  final String id;
+  String name;
+  DateTime streakStart;
+  int bestStreakSeconds;
+  DateTime? previousStreakStart;
+  String? previousStreakDayKey;
+  double dailyMoneyCost;
+  int dailyMinutesSpent;
+  Map<String, DayStatus> dayLogs;
+  List<RelapseEntry> relapses;
+
+  Duration elapsedAt(DateTime now) {
+    final diff = now.difference(streakStart);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  double savedMoneyAt(DateTime now) {
+    if (dailyMoneyCost <= 0) return 0;
+    return dailyMoneyCost * (elapsedAt(now).inSeconds / 86400.0);
+  }
+
+  int savedMinutesAt(DateTime now) {
+    if (dailyMinutesSpent <= 0) return 0;
+    return (dailyMinutesSpent * (elapsedAt(now).inSeconds / 86400.0)).floor();
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'streakStart': streakStart.toIso8601String(),
+        'bestStreakSeconds': bestStreakSeconds,
+        'previousStreakStart': previousStreakStart?.toIso8601String(),
+        'previousStreakDayKey': previousStreakDayKey,
+        'dailyMoneyCost': dailyMoneyCost,
+        'dailyMinutesSpent': dailyMinutesSpent,
+        'dayLogs': dayLogs.map((k, v) => MapEntry(k, v.name)),
+        'relapses': relapses.map((r) => r.toJson()).toList(),
+      };
+
+  static Map<String, DayStatus> parseDayLogs(Map<String, dynamic>? rawLogs) {
+    final parsedLogs = <String, DayStatus>{};
+    if (rawLogs != null) {
+      rawLogs.forEach((key, value) {
+        final name = value.toString();
+        final match = DayStatus.values.where((s) => s.name == name);
+        if (match.isNotEmpty) {
+          parsedLogs[key] = match.first;
+        }
+      });
+    }
+    return parsedLogs;
+  }
+
+  factory AddictionTracker.fromJson(Map<String, dynamic> json) {
+    final rawRelapses = json['relapses'] as List<dynamic>?;
+    final rawLogs = json['dayLogs'] as Map<String, dynamic>?;
+    final parsedMoney = (json['dailyMoneyCost'] as num?)?.toDouble() ?? 0;
+    final parsedMinutes = (json['dailyMinutesSpent'] as num?)?.toInt() ?? 0;
+    final rawName = (json['name'] as String? ?? '').trim();
+
+    return AddictionTracker(
+      id: (json['id'] as String? ?? '').trim().isEmpty
+          ? DateTime.now().microsecondsSinceEpoch.toString()
+          : (json['id'] as String).trim(),
+      name: rawName.isEmpty ? 'Sayaç' : rawName,
+      streakStart:
+          DateTime.tryParse(json['streakStart'] as String? ?? '') ??
+              DateTime.now(),
+      bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
+      previousStreakStart: DateTime.tryParse(
+        json['previousStreakStart'] as String? ?? '',
+      ),
+      previousStreakDayKey: json['previousStreakDayKey'] as String?,
+      dailyMoneyCost: parsedMoney < 0 ? 0 : parsedMoney,
+      dailyMinutesSpent: parsedMinutes < 0 ? 0 : parsedMinutes,
+      dayLogs: parseDayLogs(rawLogs),
+      relapses: rawRelapses == null
+          ? []
+          : rawRelapses
+              .whereType<Map<String, dynamic>>()
+              .map(RelapseEntry.fromJson)
+              .toList(),
+    );
+  }
+}
+
 class Milestone {
   const Milestone({
     required this.days,
@@ -182,11 +339,9 @@ const List<DnsProvider> kDnsProviders = [
 class GtdSnapshot {
   GtdSnapshot({
     required this.onboardingCompleted,
-    required this.streakStart,
-    this.previousStreakStart,
-    this.previousStreakDayKey,
+    required this.addictions,
+    required this.activeAddictionId,
     this.lastUrgeRecordedAt,
-    required this.bestStreakSeconds,
     required this.disciplineXp,
     required this.urgesConquered,
     required this.focusMinutesToday,
@@ -195,19 +350,15 @@ class GtdSnapshot {
     required this.manifesto,
     required this.primaryTriggers,
     required this.reasons,
-    required this.dayLogs,
     required this.taskCategories,
     required this.tasks,
-    required this.relapses,
     required this.blockedDomains,
   });
 
   bool onboardingCompleted;
-  DateTime streakStart;
-  DateTime? previousStreakStart;
-  String? previousStreakDayKey;
+  List<AddictionTracker> addictions;
+  String activeAddictionId;
   DateTime? lastUrgeRecordedAt;
-  int bestStreakSeconds;
   int disciplineXp;
   int urgesConquered;
   int focusMinutesToday;
@@ -216,11 +367,26 @@ class GtdSnapshot {
   String manifesto;
   List<String> primaryTriggers;
   List<String> reasons;
-  Map<String, DayStatus> dayLogs;
   List<String> taskCategories;
   List<DisciplineTask> tasks;
-  List<RelapseEntry> relapses;
   List<String> blockedDomains;
+
+  AddictionTracker get activeAddiction {
+    if (addictions.isEmpty) {
+      final created = AddictionTracker(
+        id: 'default',
+        name: 'PMO',
+        streakStart: DateTime.now(),
+      );
+      addictions.add(created);
+      activeAddictionId = created.id;
+      return created;
+    }
+    return addictions.firstWhere(
+      (a) => a.id == activeAddictionId,
+      orElse: () => addictions.first,
+    );
+  }
 
   static String dayKeyOf(DateTime dt) {
     final m = dt.month.toString().padLeft(2, '0');
@@ -230,13 +396,16 @@ class GtdSnapshot {
 
   factory GtdSnapshot.initial() {
     final now = DateTime.now();
+    final defaultTracker = AddictionTracker(
+      id: 'default',
+      name: 'PMO',
+      streakStart: now,
+    );
     return GtdSnapshot(
       onboardingCompleted: false,
-      streakStart: now,
-      previousStreakStart: null,
-      previousStreakDayKey: null,
+      addictions: [defaultTracker],
+      activeAddictionId: defaultTracker.id,
       lastUrgeRecordedAt: null,
-      bestStreakSeconds: 0,
       disciplineXp: 0,
       urgesConquered: 0,
       focusMinutesToday: 0,
@@ -249,7 +418,6 @@ class GtdSnapshot {
       reasons: [
         'Zihnimi geri kazanmak, özsaygımı ve geleceğimi korumak.',
       ],
-      dayLogs: {},
       taskCategories: List<String>.from(kDefaultTaskCategories),
       tasks: [
         DisciplineTask(
@@ -277,18 +445,15 @@ class GtdSnapshot {
           xp: 25,
         ),
       ],
-      relapses: [],
       blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
     );
   }
 
   Map<String, dynamic> toJson() => {
         'onboardingCompleted': onboardingCompleted,
-        'streakStart': streakStart.toIso8601String(),
-        'previousStreakStart': previousStreakStart?.toIso8601String(),
-        'previousStreakDayKey': previousStreakDayKey,
+        'addictions': addictions.map((a) => a.toJson()).toList(),
+        'activeAddictionId': activeAddiction.id,
         'lastUrgeRecordedAt': lastUrgeRecordedAt?.toIso8601String(),
-        'bestStreakSeconds': bestStreakSeconds,
         'disciplineXp': disciplineXp,
         'urgesConquered': urgesConquered,
         'focusMinutesToday': focusMinutesToday,
@@ -297,33 +462,60 @@ class GtdSnapshot {
         'manifesto': manifesto,
         'primaryTriggers': primaryTriggers,
         'reasons': reasons,
-        'dayLogs': dayLogs.map((k, v) => MapEntry(k, v.name)),
         'taskCategories': taskCategories,
         'tasks': tasks.map((t) => t.toJson()).toList(),
-        'relapses': relapses.map((r) => r.toJson()).toList(),
         'blockedDomains': blockedDomains,
       };
 
   factory GtdSnapshot.fromJson(Map<String, dynamic> json) {
     final fallback = GtdSnapshot.initial();
     final rawTasks = json['tasks'] as List<dynamic>?;
-    final rawRelapses = json['relapses'] as List<dynamic>?;
     final rawDomains = json['blockedDomains'] as List<dynamic>?;
     final rawTriggers = json['primaryTriggers'] as List<dynamic>?;
     final rawReasons = json['reasons'] as List<dynamic>?;
     final rawCategories = json['taskCategories'] as List<dynamic>?;
-    final rawLogs = json['dayLogs'] as Map<String, dynamic>?;
+    final rawAddictions = json['addictions'] as List<dynamic>?;
 
-    final parsedLogs = <String, DayStatus>{};
-    if (rawLogs != null) {
-      rawLogs.forEach((key, value) {
-        final name = value.toString();
-        final match = DayStatus.values.where((s) => s.name == name);
-        if (match.isNotEmpty) {
-          parsedLogs[key] = match.first;
-        }
-      });
+    List<AddictionTracker> parsedAddictions = [];
+    if (rawAddictions != null && rawAddictions.isNotEmpty) {
+      parsedAddictions = rawAddictions
+          .whereType<Map<String, dynamic>>()
+          .map(AddictionTracker.fromJson)
+          .toList();
     }
+
+    if (parsedAddictions.isEmpty) {
+      final rawRelapses = json['relapses'] as List<dynamic>?;
+      final rawLogs = json['dayLogs'] as Map<String, dynamic>?;
+      parsedAddictions = [
+        AddictionTracker(
+          id: 'default',
+          name: 'PMO',
+          streakStart:
+              DateTime.tryParse(json['streakStart'] as String? ?? '') ??
+                  DateTime.now(),
+          bestStreakSeconds:
+              (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
+          previousStreakStart: DateTime.tryParse(
+            json['previousStreakStart'] as String? ?? '',
+          ),
+          previousStreakDayKey: (json['previousStreakDayKey'] ??
+              json['lastRelapseDayKey']) as String?,
+          dayLogs: AddictionTracker.parseDayLogs(rawLogs),
+          relapses: rawRelapses == null
+              ? []
+              : rawRelapses
+                  .whereType<Map<String, dynamic>>()
+                  .map(RelapseEntry.fromJson)
+                  .toList(),
+        ),
+      ];
+    }
+
+    final savedActiveId = json['activeAddictionId'] as String?;
+    final resolvedActiveId = parsedAddictions.any((a) => a.id == savedActiveId)
+        ? savedActiveId!
+        : parsedAddictions.first.id;
 
     final parsedTasks = rawTasks == null
         ? fallback.tasks
@@ -351,20 +543,13 @@ class GtdSnapshot {
 
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
-      streakStart:
-          DateTime.tryParse(json['streakStart'] as String? ?? '') ??
-              fallback.streakStart,
-      previousStreakStart: DateTime.tryParse(
-        json['previousStreakStart'] as String? ?? '',
-      ),
-      previousStreakDayKey: (json['previousStreakDayKey'] ??
-          json['lastRelapseDayKey']) as String?,
+      addictions: parsedAddictions,
+      activeAddictionId: resolvedActiveId,
       lastUrgeRecordedAt: DateTime.tryParse(
         (json['lastUrgeRecordedAt'] ?? json['lastUrgeConqueredAt'])
                 as String? ??
             '',
       ),
-      bestStreakSeconds: (json['bestStreakSeconds'] as num?)?.toInt() ?? 0,
       disciplineXp: (json['disciplineXp'] as num?)?.toInt() ?? 0,
       urgesConquered: (json['urgesConquered'] as num?)?.toInt() ?? 0,
       focusMinutesToday: (json['focusMinutesToday'] as num?)?.toInt() ?? 0,
@@ -378,15 +563,8 @@ class GtdSnapshot {
       reasons: rawReasons == null
           ? fallback.reasons
           : rawReasons.map((e) => e.toString()).toList(),
-      dayLogs: parsedLogs,
       taskCategories: parsedCategories,
       tasks: parsedTasks,
-      relapses: rawRelapses == null
-          ? []
-          : rawRelapses
-              .whereType<Map<String, dynamic>>()
-              .map(RelapseEntry.fromJson)
-              .toList(),
       blockedDomains: rawDomains == null
           ? fallback.blockedDomains
           : rawDomains.map((e) => e.toString()).toList(),
