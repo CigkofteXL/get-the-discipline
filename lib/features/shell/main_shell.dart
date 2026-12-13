@@ -7,6 +7,7 @@ import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../guide/guide_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../panic/panic_screen.dart';
 import '../protocol/protocol_screen.dart';
@@ -86,6 +87,7 @@ class _MainShellState extends State<MainShell> {
           ),
           CalendarScreen(controller: widget.controller),
           ProtocolScreen(controller: widget.controller),
+          const GuideScreen(),
           ShieldScreen(controller: widget.controller),
         ];
 
@@ -225,6 +227,11 @@ class _MainShellState extends State<MainShell> {
         label: 'Görevler'
       ),
       (
+        icon: Icons.menu_book_outlined,
+        active: Icons.menu_book_rounded,
+        label: 'Rehber'
+      ),
+      (
         icon: Icons.settings_outlined,
         active: Icons.settings_rounded,
         label: 'Ayarlar'
@@ -236,20 +243,20 @@ class _MainShellState extends State<MainShell> {
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
+          constraints: const BoxConstraints(maxWidth: 520),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 7,
+                    horizontal: 5,
+                    vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: GtdColors.surfaceElevated.withValues(alpha: 0.86),
+                    color: GtdColors.surfaceElevated.withValues(alpha: 0.88),
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(color: GtdColors.borderTopLit, width: 0.8),
                   ),
@@ -263,22 +270,25 @@ class _MainShellState extends State<MainShell> {
                             HapticFeedback.selectionClick();
                             setState(() => _selectedIndex = i);
                           },
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(15),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: selected
                                   ? GtdColors.surfaceHighlight
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(15),
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   selected ? item.active : item.icon,
-                                  size: 20,
+                                  size: 19,
                                   color: selected
                                       ? GtdColors.accent
                                       : GtdColors.textMuted,
@@ -289,11 +299,11 @@ class _MainShellState extends State<MainShell> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 9.5,
                                     fontWeight: selected
                                         ? FontWeight.w700
                                         : FontWeight.w500,
-                                    letterSpacing: 0.3,
+                                    letterSpacing: 0.1,
                                     color: selected
                                         ? GtdColors.textPrimary
                                         : GtdColors.textMuted,
