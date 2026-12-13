@@ -67,12 +67,12 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'BOZULMA ANALİZİ',
+                      'BOZULMA KAYDI',
                       style: GtdText.label(color: GtdColors.danger),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Suçluluk döngüsüne girme. Tetikleyiciyi yakala, dersi al ve yeni seriye başla.',
+                      'Tetikleyiciyi not et ve yeniden başla. Yanlışlıkla basarsan bugün içinde aşağıdan tekrar Temiz seçip süreni geri alabilirsin.',
                       style: TextStyle(
                         fontSize: 13,
                         color: GtdColors.textSecondary,
@@ -179,7 +179,7 @@ class DashboardScreen extends StatelessWidget {
                               Navigator.of(ctx).pop();
                               _toast(
                                 context,
-                                'Kayıt alındı. Yeni seri şimdi başladı.',
+                                'Kayıt alındı. Yeni seri başladı.',
                               );
                             },
                             style: ElevatedButton.styleFrom(
@@ -233,7 +233,7 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'KİŞİSEL MANİFESTO',
+                'NEDEN BAŞLADIM?',
                 style: GtdText.label(color: GtdColors.accent),
               ),
               const SizedBox(height: 6),
@@ -259,7 +259,7 @@ class DashboardScreen extends StatelessWidget {
                   onPressed: () {
                     controller.updateManifesto(draft);
                     Navigator.of(ctx).pop();
-                    _toast(context, 'Manifesto güncellendi.');
+                    _toast(context, 'Kaydedildi.');
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: GtdColors.textPrimary,
@@ -297,6 +297,7 @@ class DashboardScreen extends StatelessWidget {
     final ratio = tasks.isEmpty ? 0.0 : completed / tasks.length;
     final nextM = controller.nextMilestone;
     final todayStatus = controller.todayStatus;
+    final canUrge = controller.canRecordUrge;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 108),
@@ -358,7 +359,7 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'Sonraki eşik · ${nextM.title} (${nextM.days}g) · %${(controller.nextMilestoneProgress * 100).round()}',
+              'Sonraki hedef · ${nextM.title} (${nextM.days}g) · %${(controller.nextMilestoneProgress * 100).round()}',
               style: const TextStyle(
                 fontSize: 12,
                 color: GtdColors.textMuted,
@@ -380,7 +381,7 @@ class DashboardScreen extends StatelessWidget {
                       ),
                     ),
                     child: const Text(
-                      'Sıfırla / Analiz',
+                      'Bozdum',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -392,22 +393,34 @@ class DashboardScreen extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
+                      if (!canUrge) {
+                        _toast(
+                          context,
+                          'Spam koruması: ${controller.formattedUrgeCooldown} sonra tekrar kaydedebilirsin.',
+                        );
+                        return;
+                      }
                       HapticFeedback.mediumImpact();
                       controller.recordConqueredUrge();
                       _toast(context, 'Dürtü yenildi. (+25 XP)');
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: GtdColors.textPrimary,
-                      foregroundColor: GtdColors.bg,
+                      backgroundColor: canUrge
+                          ? GtdColors.textPrimary
+                          : GtdColors.surfaceHighlight,
+                      foregroundColor:
+                          canUrge ? GtdColors.bg : GtdColors.textMuted,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                       elevation: 0,
                     ),
-                    child: const Text(
-                      'Dürtüyü Yendim',
-                      style: TextStyle(
+                    child: Text(
+                      canUrge
+                          ? 'Dürtüyü Yendim'
+                          : '${controller.formattedUrgeCooldown} bekle',
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -428,13 +441,13 @@ class DashboardScreen extends StatelessWidget {
               Expanded(
                 child: _StripStat(
                   label: 'EN İYİ SERİ',
-                  value: '${controller.bestStreak.inDays}g',
+                  value: controller.formattedBestStreak,
                 ),
               ),
               Container(width: 1, height: 28, color: GtdColors.borderSubtle),
               Expanded(
                 child: _StripStat(
-                  label: 'DİSİPLİN',
+                  label: 'PUAN',
                   value: '${controller.disciplineXp} XP',
                   accent: true,
                 ),
@@ -480,11 +493,16 @@ class DashboardScreen extends StatelessWidget {
                       activeColor: GtdColors.textPrimary,
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        controller.setDayStatus(
+                        final restored = controller.setDayStatus(
                           DateTime.now(),
                           DayStatus.clean,
                         );
-                        _toast(context, 'Bugün temiz olarak işlendi.');
+                        _toast(
+                          context,
+                          restored
+                              ? 'Bugün temiz yapıldı, önceki süren geri yüklendi.'
+                              : 'Bugün temiz olarak işlendi.',
+                        );
                       },
                     ),
                   ),
@@ -496,11 +514,16 @@ class DashboardScreen extends StatelessWidget {
                       activeColor: GtdColors.accent,
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        controller.setDayStatus(
+                        final restored = controller.setDayStatus(
                           DateTime.now(),
                           DayStatus.tough,
                         );
-                        _toast(context, 'Zorlandın ama ayakta kaldın.');
+                        _toast(
+                          context,
+                          restored
+                              ? 'Önceki süren geri yüklendi. Zorlandın ama ayakta kaldın.'
+                              : 'Zorlandın ama ayakta kaldın.',
+                        );
                       },
                     ),
                   ),
@@ -520,13 +543,13 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // ==================== DAILY PROTOCOL PREVIEW ====================
+        // ==================== DAILY TASKS PREVIEW ====================
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'GÜNLÜK PROTOKOL',
+                title: 'GÜNLÜK GÖREVLER',
                 trailing: Text(
                   '$completed / ${tasks.length}',
                   style: GtdText.mono(
@@ -612,7 +635,7 @@ class DashboardScreen extends StatelessWidget {
                       padding: EdgeInsets.zero,
                     ),
                     child: const Text(
-                      'Tüm protokol →',
+                      'Tüm görevler →',
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
@@ -622,13 +645,13 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // ==================== PERSONAL MANIFESTO ====================
+        // ==================== WHY I STARTED ====================
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'KİŞİSEL MANİFESTO',
+                title: 'NEDEN BAŞLADIM?',
                 trailing: InkWell(
                   onTap: () => _openManifestoSheet(context),
                   child: const Text(
