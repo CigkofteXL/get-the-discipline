@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
+import '../../core/theme/addiction_switcher.dart';
 import '../../core/theme/app_theme.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -68,8 +69,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _openDayStatusSheet(DateTime date) {
-    final current = widget.controller.statusForDate(date);
+    final c = widget.controller;
+    final current = c.statusForDate(date);
     final label = '${date.day} ${_months[date.month - 1]} ${date.year}';
+    final headerText = c.addictions.length > 1
+        ? 'GÜN KAYDI · ${c.activeAddiction.name.toUpperCase()}'
+        : 'GÜN KAYDI';
 
     showModalBottomSheet<void>(
       context: context,
@@ -85,7 +90,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('GÜN KAYDI', style: GtdText.label(color: GtdColors.accent)),
+              Text(headerText, style: GtdText.label(color: GtdColors.accent)),
               const SizedBox(height: 4),
               Text(
                 label,
@@ -239,6 +244,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
+        AddictionSwitcherBar(controller: c),
+
         // Top Summary Strip
         GtdCard(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
