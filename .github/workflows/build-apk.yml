@@ -1,0 +1,77 @@
+name: Android Test APK Derle
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Release APK Oluştur
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter (stable) kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Paketleri yükle
+        run: flutter pub get
+
+      - name: Android APK derle
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/gtd-latest.apk
+
+      - name: Derleme zamanını al
+        id: meta
+        run: echo "build_time=$(TZ='Europe/Istanbul' date '+%d.%m.%Y %H:%M')" >> "$GITHUB_OUTPUT"
+
+      - name: APK dosyasını artifact olarak sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtd-latest-apk
+          path: build/app/outputs/flutter-apk/gtd-latest.apk
+          retention-days: 14
+
+      - name: Etiketi son commite taşı
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f latest-build
+          git push -f origin latest-build
+
+      - name: Releases sayfasına yükle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: "GTD Son Test APK"
+          body: |
+            Otomatik derlenen son test sürümü.
+            - **Tarih:** ${{ steps.meta.outputs.build_time }} (TR)
+            - **Commit:** `${{ github.sha }}`
+            - **Son değişiklik:** ${{ github.event.head_commit.message || 'Manuel derleme' }}
+          draft: false
+          prerelease: false
+          files: build/app/outputs/flutter-apk/gtd-latest.apk
