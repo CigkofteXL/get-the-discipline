@@ -86,5 +86,8 @@ void main() {
     expect(imported, isTrue);
     expect(controller.hasAppPin, isTrue);
     expect(controller.addictions.length, 2);
+
+    // Flush any pending fire-and-forget microtasks before teardown.
+    await Future<void>.delayed(Duration.zero);
   });
 }
