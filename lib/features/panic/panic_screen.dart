@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/gtd_models.dart';
 import '../../core/theme/app_theme.dart';
 
 class PanicScreen extends StatefulWidget {
@@ -10,12 +11,14 @@ class PanicScreen extends StatefulWidget {
     super.key,
     required this.manifesto,
     required this.reasons,
+    this.actions = kDefaultPanicActions,
     this.canRecordUrge = true,
     this.cooldownMinutesLeft = 0,
   });
 
   final String manifesto;
   final List<String> reasons;
+  final List<String> actions;
   final bool canRecordUrge;
   final int cooldownMinutesLeft;
 
@@ -29,14 +32,8 @@ class _PanicScreenState extends State<PanicScreen> {
   bool _submitted = false;
   Timer? _breathTimer;
 
-  final List<bool> _completedActions = [false, false, false, false];
-
-  static const List<String> _actions = [
-    'Telefonu bırak ve hemen ayağa kalk.',
-    'Yüzünü ve enseni soğuk suyla yıka.',
-    'Hemen 20 şınav veya 30 squat çek.',
-    'Yalnız olduğun odadan hemen çık.',
-  ];
+  late final List<String> _resolvedActions;
+  late final List<bool> _completedActions;
 
   List<String> get _allReminders {
     final items = <String>[
@@ -52,6 +49,15 @@ class _PanicScreenState extends State<PanicScreen> {
   @override
   void initState() {
     super.initState();
+    final cleaned = widget.actions
+        .map((a) => a.trim())
+        .where((a) => a.isNotEmpty)
+        .toList();
+    _resolvedActions = cleaned.isEmpty
+        ? List<String>.from(kDefaultPanicActions)
+        : cleaned;
+    _completedActions = List<bool>.filled(_resolvedActions.length, false);
+
     _breathTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() {
         _cycleTick = (_cycleTick + 1) % 16;
@@ -248,7 +254,7 @@ class _PanicScreenState extends State<PanicScreen> {
                     const SizedBox(height: 20),
                     const GtdSectionHeader(title: 'ŞİMDİ UYGULA'),
                     const SizedBox(height: 10),
-                    ...List.generate(_actions.length, (i) {
+                    ...List.generate(_resolvedActions.length, (i) {
                       final done = _completedActions[i];
                       return GestureDetector(
                         onTap: () {
@@ -283,7 +289,7 @@ class _PanicScreenState extends State<PanicScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  _actions[i],
+                                  _resolvedActions[i],
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
