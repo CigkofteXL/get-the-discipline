@@ -432,7 +432,7 @@ class GtdSnapshot {
     required this.tasks,
     required this.blockedDomains,
     List<ReminderConfig>? reminders,
-    this.appPin,
+    this.appPin = '',
     this.discreetMode = false,
   }) : reminders = reminders ?? defaultReminders();
 
@@ -452,7 +452,7 @@ class GtdSnapshot {
   List<DisciplineTask> tasks;
   List<String> blockedDomains;
   List<ReminderConfig> reminders;
-  String? appPin;
+  String appPin;
   bool discreetMode;
 
   AddictionTracker get activeAddiction {
@@ -482,7 +482,7 @@ class GtdSnapshot {
     final now = DateTime.now();
     final defaultTracker = AddictionTracker(
       id: 'default',
-      name: 'PMO',
+      name: 'Hedefim',
       streakStart: now,
     );
     return GtdSnapshot(
@@ -531,7 +531,7 @@ class GtdSnapshot {
       ],
       blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
       reminders: defaultReminders(),
-      appPin: null,
+      appPin: '',
       discreetMode: false,
     );
   }
@@ -581,7 +581,7 @@ class GtdSnapshot {
       parsedAddictions = [
         AddictionTracker(
           id: 'default',
-          name: 'PMO',
+          name: 'Hedefim',
           streakStart:
               DateTime.tryParse(json['streakStart'] as String? ?? '') ??
                   DateTime.now(),
@@ -639,11 +639,8 @@ class GtdSnapshot {
             .map(ReminderConfig.fromJson)
             .toList();
 
-    final rawPin = (json['appPin'] as String?)?.trim();
-    final validPin =
-        (rawPin != null && rawPin.length == 4 && int.tryParse(rawPin) != null)
-            ? rawPin
-            : null;
+    final rawPin = (json['appPin'] as String? ?? '').trim();
+    final validPin = RegExp(r'^\d{4}$').hasMatch(rawPin) ? rawPin : '';
 
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
