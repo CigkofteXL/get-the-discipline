@@ -1,7 +1,7 @@
 name: get_the_discipline
-description: Get The Discipline (GTD) - Offline-first disiplin ve PMO birakma uygulamasi.
+description: Get The Discipline (GTD) - Offline-first disiplin ve aliskanlik birakma uygulamasi.
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.1.0+4
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
