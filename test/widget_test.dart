@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
