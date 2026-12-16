@@ -231,8 +231,8 @@ class GtdController extends ChangeNotifier {
     _syncElapsed(persistIfBest: false);
     if (autoMarked) {
       await _persist();
+      if (_disposed) return;
     }
-    if (_disposed) return;
     _initialized = true;
     notifyListeners();
 
@@ -319,14 +319,13 @@ class GtdController extends ChangeNotifier {
   /// Toggles the local Android DNS-filtering VPN blocker.
   /// Returns the resulting running state.
   Future<bool> toggleVpn() async {
-    if (!_native.isSupported || _disposed) return false;
+    if (!_native.isSupported) return false;
     if (_vpnRunning) {
       if (_strictMode.enabled) {
         await refreshStrictModeStatus();
         if (_strictMode.enabled) return true;
       }
       final stopped = await _native.stopVpn();
-      if (_disposed) return false;
       if (!stopped) {
         await refreshVpnStatus();
         await refreshStrictModeStatus();
@@ -337,7 +336,6 @@ class GtdController extends ChangeNotifier {
       return false;
     }
     final started = await _native.startVpn(_data.blockedDomains);
-    if (_disposed) return false;
     if (started) {
       _vpnRunning = true;
       notifyListeners();
@@ -492,6 +490,7 @@ class GtdController extends ChangeNotifier {
       _elapsed = activeAddiction.elapsedAt(_now);
       _updateAllBestStreaks(_now);
       await _persist();
+      if (_disposed) return true;
       await _native.updateBlockedDomains(_data.blockedDomains);
       await _syncRemindersNative();
       notifyListeners();
