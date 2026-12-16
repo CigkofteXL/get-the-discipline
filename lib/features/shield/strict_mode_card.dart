@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/services/native_bridge.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -69,6 +68,7 @@ class _StrictModeCardState extends State<StrictModeCard>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.controller.refreshStrictModeStatus();
+    widget.controller.refreshBatteryOptimizationStatus();
   }
 
   @override
@@ -82,6 +82,7 @@ class _StrictModeCardState extends State<StrictModeCard>
     if (state == AppLifecycleState.resumed) {
       widget.controller.refreshStrictModeStatus();
       widget.controller.refreshVpnStatus();
+      widget.controller.refreshBatteryOptimizationStatus();
     }
   }
 
@@ -118,14 +119,99 @@ class _StrictModeCardState extends State<StrictModeCard>
       return;
     }
 
-    final proceed = await _showConfirmDialog(
-      title: 'CİHAZ YÖNETİCİSİ İZNİ',
-      body:
-          'Bu izin yalnızca Katı Mod açıkken uygulamanın tek dokunuşla silinmesini engellemek için kullanılır.\n\n'
-          'Cihazı sıfırlama, ekran kilidi değiştirme veya kişisel verilere erişme yetkisi istemez.',
-      confirmLabel: 'İzni Aç',
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: GtdColors.surfaceElevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: GtdColors.borderStrong),
+          ),
+          title: Text(
+            'KALDIRMA KORUMASI (CİHAZ YÖNETİCİSİ)',
+            style: GtdText.label(color: GtdColors.accent),
+          ),
+          content: const SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Katı Mod açıkken uygulamanın tek dokunuşla silinmesini engeller. Cihazı sıfırlama veya verilerine erişme yetkisi yoktur.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: GtdColors.textSecondary,
+                    height: 1.5,
+                  ),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Nasıl açılır? (Android 13–15+ / HyperOS):',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: GtdColors.accent,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  '1) Önce "İzni Aç" butonuna bas. Sistem onay ekranı açılırsa kabul et (Xiaomi cihazlarda 10 sn geri sayım çıkabilir).\n'
+                  '2) "İzin verilmedi" derse "Uygulama Bilgileri"ne gir, sağ üst üç noktadan (⋮) veya sayfanın en altından "Kısıtlı ayarlara izin ver" seçeneğini aç.\n'
+                  '3) Geri dönüp tekrar "İzni Aç"a bas veya "Cihaz Yönetimi" kısayolundan Get The Discipline’i elle aktif et.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: GtdColors.textMuted,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('app_details'),
+              style: TextButton.styleFrom(
+                foregroundColor: GtdColors.textSecondary,
+              ),
+              child: const Text('Uygulama Bilgileri'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('admin_settings'),
+              style: TextButton.styleFrom(
+                foregroundColor: GtdColors.accent,
+              ),
+              child: const Text('Cihaz Yönetimi'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop('request'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: GtdColors.textPrimary,
+                foregroundColor: GtdColors.bg,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
+              ),
+              child: const Text(
+                'İzni Aç',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        );
+      },
     );
-    if (proceed != true || !mounted) return;
+
+    if (action == null || !mounted) return;
+    if (action == 'app_details') {
+      await c.openAppDetailsSettings();
+      return;
+    }
+    if (action == 'admin_settings') {
+      await c.openDeviceAdminSettings();
+      return;
+    }
 
     setState(() => _busy = true);
     final granted = await c.requestDeviceAdmin();
@@ -134,8 +220,34 @@ class _StrictModeCardState extends State<StrictModeCard>
     widget.onMessage(
       granted
           ? 'Kaldırma koruması (Cihaz Yöneticisi) aktif.'
-          : 'İzin verilmedi.',
+          : 'İzin verilmedi. Önce Uygulama Bilgileri → Kısıtlı ayarlara izin ver adımını dene.',
     );
+  }
+
+  Future<void> _handleBatteryTap() async {
+    final c = widget.controller;
+    if (c.batteryOptimizationIgnored) {
+      widget.onMessage(
+        'Pil kısıtlaması zaten kapalı. Arka plan servisleri korunuyor.',
+      );
+      return;
+    }
+    final proceed = await _showConfirmDialog(
+      title: 'PİL KISITLAMASINI KALDIR',
+      body:
+          'Xiaomi / HyperOS ve bazı Android cihazlar ekran kapandıktan sonra Erişilebilirlik ve yerel VPN servisini pil tasarrufuyla kapatabilir.\n\n'
+          'Açılan pencerede pil kısıtlamasını "Kısıtlama yok" / "İzin ver" olarak seçmen önerilir.',
+      confirmLabel: 'Ayarları Aç',
+      accentConfirm: true,
+    );
+    if (proceed != true || !mounted) return;
+    final opened = await c.requestIgnoreBatteryOptimizations();
+    if (!mounted) return;
+    if (!opened) {
+      widget.onMessage(
+        'Pil ayarları açılamadı. Uygulama Bilgileri → Pil tasarrufu bölümünden "Kısıtlama yok" seçebilirsin.',
+      );
+    }
   }
 
   Future<void> _handleAccessibilityTap() async {
@@ -189,7 +301,7 @@ class _StrictModeCardState extends State<StrictModeCard>
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Eğer "Kısıtlı ayar" uyarısı çıkarsa önce aşağıdaki butonla Uygulama Bilgileri ekranını aç, sağ üstteki üç noktaya (⋮) dokunup "Kısıtlı ayarlara izin ver" de; ardından Erişilebilirlik listesinde "Get The Discipline Katı Mod"u aç.',
+                  'Eğer "Kısıtlı ayar" uyarısı çıkarsa önce aşağıdaki butonla Uygulama Bilgileri ekranını aç, sağ üstteki üç noktaya (⋮) veya en alttaki "Kısıtlı ayarlara izin ver" satırına dokun; ardından Erişilebilirlik listesinde "Get The Discipline Katı Mod"u aç.',
                   style: TextStyle(
                     fontSize: 12,
                     color: GtdColors.textMuted,
@@ -641,7 +753,7 @@ class _StrictModeCardState extends State<StrictModeCard>
     required String title,
     required String subtitle,
     required bool active,
-    required bool locked,
+    required String statusText,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -699,7 +811,7 @@ class _StrictModeCardState extends State<StrictModeCard>
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
-                active ? (locked ? 'Kilitli' : 'Aktif') : 'Aç',
+                statusText,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -717,6 +829,7 @@ class _StrictModeCardState extends State<StrictModeCard>
   Widget build(BuildContext context) {
     final c = widget.controller;
     final s = c.strictMode;
+    final batteryOk = c.batteryOptimizationIgnored;
 
     final badgeText = s.isUnlockCountdownActive
         ? 'AÇILIYOR'
@@ -776,7 +889,9 @@ class _StrictModeCardState extends State<StrictModeCard>
               title: 'Kaldırma Koruması',
               subtitle: 'Cihaz Yöneticisi · tek dokunuşla silmeyi engeller',
               active: s.deviceAdminActive,
-              locked: s.enabled,
+              statusText: s.deviceAdminActive
+                  ? (s.enabled ? 'Kilitli' : 'Aktif')
+                  : 'Aç',
               onTap: _handleDeviceAdminTap,
             ),
             const SizedBox(height: 8),
@@ -785,8 +900,21 @@ class _StrictModeCardState extends State<StrictModeCard>
               title: 'Uygulama ve Ayar Koruması',
               subtitle: 'Erişilebilirlik · seçili uygulamaları ve ayarları korur',
               active: s.accessibilityActive,
-              locked: s.enabled,
+              statusText: s.accessibilityActive
+                  ? (s.enabled ? 'Kilitli' : 'Aktif')
+                  : 'Aç',
               onTap: _handleAccessibilityTap,
+            ),
+            const SizedBox(height: 8),
+            _permissionRow(
+              icon: Icons.battery_saver_rounded,
+              title: 'Arka Plan / Pil Kısıtlaması',
+              subtitle: batteryOk
+                  ? 'Servisler pil tasarrufuyla kapanmaz'
+                  : 'HyperOS/Android arka planı kapatmasın diye muafiyet ver',
+              active: batteryOk,
+              statusText: batteryOk ? 'Muaf' : 'Kısıtlı',
+              onTap: _handleBatteryTap,
             ),
             const SizedBox(height: 12),
 
