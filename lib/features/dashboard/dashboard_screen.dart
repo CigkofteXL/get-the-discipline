@@ -926,27 +926,90 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.only(left: 14),
-                decoration: const BoxDecoration(
-                  border: Border(
-                    left: BorderSide(color: GtdColors.accent, width: 2),
-                  ),
-                ),
-                child: Text(
-                  '"${controller.manifesto}"',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.6,
-                    fontStyle: FontStyle.italic,
-                    color: GtdColors.textPrimary,
-                  ),
-                ),
+              _DiscreetNoteBox(
+                text: controller.manifesto,
+                discreet: controller.discreetMode,
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DiscreetNoteBox extends StatefulWidget {
+  const _DiscreetNoteBox({
+    required this.text,
+    required this.discreet,
+  });
+
+  final String text;
+  final bool discreet;
+
+  @override
+  State<_DiscreetNoteBox> createState() => _DiscreetNoteBoxState();
+}
+
+class _DiscreetNoteBoxState extends State<_DiscreetNoteBox> {
+  bool _revealed = false;
+
+  @override
+  void didUpdateWidget(covariant _DiscreetNoteBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.discreet && _revealed) {
+      _revealed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = widget.discreet && !_revealed;
+    return GestureDetector(
+      onTap: widget.discreet
+          ? () {
+              HapticFeedback.selectionClick();
+              setState(() => _revealed = !_revealed);
+            }
+          : null,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.only(left: 14),
+        decoration: const BoxDecoration(
+          border: Border(
+            left: BorderSide(color: GtdColors.accent, width: 2),
+          ),
+        ),
+        child: hidden
+            ? const Row(
+                children: [
+                  Icon(
+                    Icons.visibility_off_outlined,
+                    size: 15,
+                    color: GtdColors.textMuted,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Gizli görünüm açık · Görmek için dokun',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: GtdColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                '"${widget.text}"',
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  fontStyle: FontStyle.italic,
+                  color: GtdColors.textPrimary,
+                ),
+              ),
+      ),
     );
   }
 }
