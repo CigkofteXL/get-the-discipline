@@ -16,12 +16,15 @@ import java.util.Calendar
 
 object ReminderScheduler {
     const val ACTION_SHOW_REMINDER = "com.example.get_the_discipline.SHOW_REMINDER"
+    const val ACTION_FOCUS_DONE = "com.example.get_the_discipline.FOCUS_DONE"
     const val EXTRA_ID = "reminder_id"
     const val EXTRA_TITLE = "reminder_title"
     const val EXTRA_BODY = "reminder_body"
     const val EXTRA_HOUR = "reminder_hour"
     const val EXTRA_MINUTE = "reminder_minute"
+    const val EXTRA_FOCUS_MINUTES = "focus_minutes"
 
+    private const val FOCUS_NOTIFICATION_ID = 1998
     private const val PREFS_NAME = "gtd_native_prefs"
     private const val KEY_REMINDERS_JSON = "reminders_json"
     private const val CHANNEL_ID = "gtd_reminders"
@@ -39,6 +42,63 @@ object ReminderScheduler {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val saved = prefs.getString(KEY_REMINDERS_JSON, "[]") ?: "[]"
         scheduleFromJson(context, saved)
+    }
+
+    fun scheduleFocusNotification(context: Context, delaySeconds: Int, minutes: Int) {
+        val safeDelay = delaySeconds.coerceAtLeast(1)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ACTION_FOCUS_DONE
+            putExtra(EXTRA_FOCUS_MINUTES, minutes.coerceAtLeast(1))
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            FOCUS_NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val triggerAt = System.currentTimeMillis() + safeDelay * 1000L
+        scheduleAlarmAt(alarmManager, triggerAt, pending)
+    }
+
+    fun cancelFocusNotification(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ACTION_FOCUS_DONE
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            FOCUS_NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pending)
+    }
+
+    private fun scheduleAlarmAt(
+        alarmManager: AlarmManager,
+        triggerAt: Long,
+        pending: PendingIntent
+    ) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            } else {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            }
+        } catch (_: SecurityException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            } else {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            }
+        }
     }
 
     private fun cancelFromJson(context: Context, jsonStr: String) {
@@ -127,26 +187,7 @@ object ReminderScheduler {
             }
         }
 
-        val triggerAt = cal.timeInMillis
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-            } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-            }
-        } catch (_: SecurityException) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-            } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-            }
-        }
+        scheduleAlarmAt(alarmManager, cal.timeInMillis, pending)
     }
 
     fun cancelSingle(context: Context, id: Int) {
@@ -179,7 +220,7 @@ object ReminderScheduler {
                 "Hatırlatıcılar",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Sabah, riskli saat ve akşam disiplin hatırlatıcıları"
+                description = "Sabah, riskli saat, akşam ve odak bildirimleri"
             }
             manager.createNotificationChannel(channel)
         }
