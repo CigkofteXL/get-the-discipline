@@ -31,12 +31,13 @@ class ReminderReceiver : BroadcastReceiver() {
                 )
             }
             ReminderScheduler.ACTION_FOCUS_DONE -> {
-                val id = intent.getIntExtra(ReminderScheduler.EXTRA_ID, 1998)
-                val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE)
-                    ?: "Odak süresi tamamlandı"
-                val body = intent.getStringExtra(ReminderScheduler.EXTRA_BODY)
-                    ?: "Tebrikler, odak bloğunu bitirdin."
-                ReminderScheduler.showNotification(context, id, title, body)
+                val mins = intent.getIntExtra(ReminderScheduler.EXTRA_FOCUS_MINUTES, 25)
+                ReminderScheduler.showNotification(
+                    context = context,
+                    id = 1998,
+                    title = "Odak tamamlandı",
+                    body = "$mins dakikalık odak bloğunu tamamladın."
+                )
             }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
