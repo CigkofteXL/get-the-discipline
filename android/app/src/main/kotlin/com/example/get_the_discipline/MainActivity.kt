@@ -1,6 +1,7 @@
 package com.example.get_the_discipline
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -29,6 +30,7 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    @SuppressLint("BatteryLife")
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -127,21 +129,15 @@ class MainActivity : FlutterActivity() {
                         result.success(shown)
                     }
 
-                    "scheduleFocusEndNotification" -> {
-                        val triggerAt = (call.argument<Number>("triggerAtMillis"))?.toLong() ?: 0L
-                        val title = call.argument<String>("title") ?: "Odak süresi tamamlandı"
-                        val body = call.argument<String>("body")
-                            ?: "Tebrikler, odak bloğunu bitirdin."
-                        if (triggerAt > 0L) {
-                            ReminderScheduler.scheduleFocusEndNotification(this, triggerAt, title, body)
-                            result.success(true)
-                        } else {
-                            result.success(false)
-                        }
+                    "scheduleFocusNotification" -> {
+                        val delaySeconds = call.argument<Int>("delaySeconds") ?: 60
+                        val minutes = call.argument<Int>("minutes") ?: 25
+                        ReminderScheduler.scheduleFocusNotification(this, delaySeconds, minutes)
+                        result.success(true)
                     }
 
-                    "cancelFocusEndNotification" -> {
-                        ReminderScheduler.cancelFocusEndNotification(this)
+                    "cancelFocusNotification" -> {
+                        ReminderScheduler.cancelFocusNotification(this)
                         result.success(true)
                     }
 
@@ -155,8 +151,38 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
-                    "openBatteryOptimizationSettings" -> {
-                        val opened = openBatterySettingsWithFallback()
+                    "requestIgnoreBatteryOptimizations" -> {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                            result.success(true)
+                            return@setMethodCallHandler
+                        }
+                        val opened = try {
+                            val intent = Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                            true
+                        } catch (_: Exception) {
+                            try {
+                                startActivity(
+                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                )
+                                true
+                            } catch (_: Exception) {
+                                try {
+                                    startActivity(
+                                        Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:$packageName")
+                                        )
+                                    )
+                                    true
+                                } catch (_: Exception) {
+                                    false
+                                }
+                            }
+                        }
                         result.success(opened)
                     }
 
@@ -197,13 +223,13 @@ class MainActivity : FlutterActivity() {
 
                     "openDeviceAdminSettings" -> {
                         val opened = try {
-                            val direct = Intent().apply {
+                            val intent = Intent().apply {
                                 component = ComponentName(
                                     "com.android.settings",
                                     "com.android.settings.DeviceAdminSettings"
                                 )
                             }
-                            startActivity(direct)
+                            startActivity(intent)
                             true
                         } catch (_: Exception) {
                             try {
@@ -282,26 +308,6 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-    }
-
-    private fun openBatterySettingsWithFallback(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                return true
-            } catch (_: Exception) {
-            }
-        }
-        return try {
-            val intent = Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
-        }
     }
 
     private fun launchVpnService(domains: ArrayList<String>) {
