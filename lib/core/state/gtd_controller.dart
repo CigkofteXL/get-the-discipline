@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -29,13 +30,15 @@ class GtdController extends ChangeNotifier {
   bool _vpnRunning = false;
   int _vpnBlockedCount = 0;
 
-  // Native Strict Mode status
+  // Native Strict Mode & Battery status
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
+  bool _batteryOptimizationIgnored = false;
 
-  // Focus Timer
+  // Focus Timer (wall-clock based so screen lock doesn't drift)
   int _focusPresetMinutes = 50;
   int _focusSecondsLeft = 50 * 60;
   bool _isFocusRunning = false;
+  DateTime? _focusEndTime;
   Timer? _focusTimer;
 
   bool get initialized => _initialized;
@@ -46,7 +49,11 @@ class GtdController extends ChangeNotifier {
   int get vpnBlockedCount => _vpnBlockedCount;
   StrictModeStatus get strictMode => _strictMode;
   bool get isStrictModeLocked => _strictMode.enabled;
+  bool get batteryOptimizationIgnored => _batteryOptimizationIgnored;
   List<ReminderConfig> get reminders => List.unmodifiable(_data.reminders);
+
+  bool get hasAppPin => _data.appPin.length == 4;
+  bool get discreetMode => _data.discreetMode;
 
   List<AddictionTracker> get addictions => List.unmodifiable(_data.addictions);
   AddictionTracker get activeAddiction => _data.activeAddiction;
@@ -172,8 +179,12 @@ class GtdController extends ChangeNotifier {
 
   Future<void> init() async {
     _data = await _storage.load();
+    final autoMarked = _autoMarkCompletedCleanDays(DateTime.now());
     _checkDayRollover();
     _syncElapsed(persistIfBest: false);
+    if (autoMarked) {
+      await _persist();
+    }
     _initialized = true;
     notifyListeners();
 
@@ -213,6 +224,7 @@ class GtdController extends ChangeNotifier {
     await _syncRemindersNative();
     await refreshVpnStatus();
     await refreshStrictModeStatus();
+    await refreshBatteryOptimizationStatus();
   }
 
   Future<void> _syncRemindersNative() async {
@@ -220,6 +232,22 @@ class GtdController extends ChangeNotifier {
     await _native.syncReminders(
       _data.reminders.map((r) => r.toJson()).toList(),
     );
+  }
+
+  Future<void> refreshBatteryOptimizationStatus() async {
+    if (!_native.isSupported) return;
+    final ignored = await _native.isIgnoringBatteryOptimizations();
+    if (ignored != _batteryOptimizationIgnored) {
+      _batteryOptimizationIgnored = ignored;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> requestIgnoreBatteryOptimizations() async {
+    final opened = await _native.requestIgnoreBatteryOptimizations();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await refreshBatteryOptimizationStatus();
+    return opened;
   }
 
   Future<void> refreshVpnStatus() async {
@@ -281,6 +309,8 @@ class GtdController extends ChangeNotifier {
     return ok;
   }
 
+  Future<bool> openDeviceAdminSettings() => _native.openDeviceAdminSettings();
+
   Future<bool> openAccessibilitySettings() =>
       _native.openAccessibilitySettings();
 
@@ -331,6 +361,63 @@ class GtdController extends ChangeNotifier {
   Future<List<InstalledAppInfo>> getInstalledApps() =>
       _native.getInstalledApps();
 
+  // ==================== PRIVACY / PIN ====================
+  bool verifyAppPin(String pin) =>
+      _data.appPin.length == 4 && _data.appPin == pin.trim();
+
+  bool setAppPin(String pin) {
+    final clean = pin.trim();
+    if (!RegExp(r'^\d{4}$').hasMatch(clean)) return false;
+    _data.appPin = clean;
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  void clearAppPin() {
+    _data.appPin = '';
+    _persist();
+    notifyListeners();
+  }
+
+  void setDiscreetMode(bool value) {
+    if (_data.discreetMode == value) return;
+    _data.discreetMode = value;
+    _persist();
+    notifyListeners();
+  }
+
+  // ==================== BACKUP / RESTORE (JSON) ====================
+  String exportBackupJson() {
+    return const JsonEncoder.withIndent('  ').convert(_data.toJson());
+  }
+
+  Future<bool> importBackupJson(String raw) async {
+    try {
+      final decoded = jsonDecode(raw.trim());
+      if (decoded is! Map<String, dynamic>) return false;
+      final looksValid = decoded.containsKey('addictions') ||
+          decoded.containsKey('streakStart') ||
+          decoded.containsKey('tasks');
+      if (!looksValid) return false;
+
+      final restored = GtdSnapshot.fromJson(decoded);
+      restored.onboardingCompleted = true;
+      _data = restored;
+      _now = DateTime.now();
+      _autoMarkCompletedCleanDays(_now);
+      _elapsed = activeAddiction.elapsedAt(_now);
+      _updateAllBestStreaks(_now);
+      await _persist();
+      await _native.updateBlockedDomains(_data.blockedDomains);
+      await _syncRemindersNative();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Returns false if Android denied the notification permission.
   Future<bool> toggleReminder(int id, bool enabled) async {
     final idx = _data.reminders.indexWhere((r) => r.id == id);
@@ -366,8 +453,33 @@ class GtdController extends ChangeNotifier {
     );
   }
 
+  bool _autoMarkCompletedCleanDays(DateTime now) {
+    bool changed = false;
+    final today = DateTime(now.year, now.month, now.day);
+    for (final tracker in _data.addictions) {
+      if (tracker.elapsedAt(now).inHours < 24) continue;
+      final startDay = DateTime(
+        tracker.streakStart.year,
+        tracker.streakStart.month,
+        tracker.streakStart.day,
+      );
+      final totalDays = today.difference(startDay).inDays.clamp(0, 365);
+      for (int i = 0; i < totalDays; i++) {
+        final d = startDay.add(Duration(days: i));
+        final key = GtdSnapshot.dayKeyOf(d);
+        if (!tracker.dayLogs.containsKey(key)) {
+          tracker.dayLogs[key] = DayStatus.clean;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
   void _checkDayRollover() {
-    final todayKey = GtdSnapshot.dayKeyOf(DateTime.now());
+    final now = DateTime.now();
+    final todayKey = GtdSnapshot.dayKeyOf(now);
+    bool changed = false;
     if (_data.lastActiveDayKey != todayKey) {
       for (final task in _data.tasks) {
         task.isDone = false;
@@ -380,6 +492,12 @@ class GtdController extends ChangeNotifier {
           tracker.previousStreakDayKey = null;
         }
       }
+      changed = true;
+    }
+    if (_autoMarkCompletedCleanDays(now)) {
+      changed = true;
+    }
+    if (changed) {
       _persist();
     }
   }
@@ -510,6 +628,9 @@ class GtdController extends ChangeNotifier {
   }
 
   void completeOnboarding({
+    String? addictionName,
+    double dailyMoneyCost = 0,
+    int dailyMinutesSpent = 0,
     required DateTime streakStart,
     required List<String> triggers,
     required String manifesto,
@@ -517,6 +638,12 @@ class GtdController extends ChangeNotifier {
     final now = DateTime.now();
     final tracker = activeAddiction;
     _data.onboardingCompleted = true;
+    final cleanName = (addictionName ?? '').trim();
+    if (cleanName.isNotEmpty) {
+      tracker.name = cleanName;
+    }
+    tracker.dailyMoneyCost = dailyMoneyCost < 0 ? 0.0 : dailyMoneyCost;
+    tracker.dailyMinutesSpent = dailyMinutesSpent < 0 ? 0 : dailyMinutesSpent;
     tracker.streakStart = streakStart.isAfter(now) ? now : streakStart;
     tracker.previousStreakStart = null;
     tracker.previousStreakDayKey = null;
@@ -790,38 +917,66 @@ class GtdController extends ChangeNotifier {
     return true;
   }
 
+  // ==================== FOCUS TIMER (WALL-CLOCK) ====================
   void setFocusPreset(int minutes) {
     final clamped = minutes.clamp(1, 360);
     _focusTimer?.cancel();
     _isFocusRunning = false;
+    _focusEndTime = null;
     _focusPresetMinutes = clamped;
     _focusSecondsLeft = clamped * 60;
+    unawaited(_native.cancelFocusNotification());
     notifyListeners();
+  }
+
+  void syncFocusTimer() {
+    if (!_isFocusRunning || _focusEndTime == null) return;
+    final diffMs = _focusEndTime!.difference(DateTime.now()).inMilliseconds;
+    if (diffMs <= 0) {
+      completeFocusSession();
+    } else {
+      final remaining = (diffMs + 999) ~/ 1000;
+      if (remaining != _focusSecondsLeft) {
+        _focusSecondsLeft = remaining;
+        notifyListeners();
+      }
+    }
   }
 
   void toggleFocusTimer() {
     if (_isFocusRunning) {
+      syncFocusTimer();
       _focusTimer?.cancel();
       _isFocusRunning = false;
+      _focusEndTime = null;
+      unawaited(_native.cancelFocusNotification());
       notifyListeners();
       return;
     }
+    if (_focusSecondsLeft <= 0) {
+      _focusSecondsLeft = _focusPresetMinutes * 60;
+    }
     _isFocusRunning = true;
+    _focusEndTime = DateTime.now().add(Duration(seconds: _focusSecondsLeft));
+    unawaited(
+      _native.scheduleFocusNotification(
+        delaySeconds: _focusSecondsLeft,
+        minutes: _focusPresetMinutes,
+      ),
+    );
     notifyListeners();
+    _focusTimer?.cancel();
     _focusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_focusSecondsLeft <= 1) {
-        completeFocusSession();
-      } else {
-        _focusSecondsLeft -= 1;
-        notifyListeners();
-      }
+      syncFocusTimer();
     });
   }
 
   void resetFocusTimer() {
     _focusTimer?.cancel();
     _isFocusRunning = false;
+    _focusEndTime = null;
     _focusSecondsLeft = _focusPresetMinutes * 60;
+    unawaited(_native.cancelFocusNotification());
     notifyListeners();
   }
 
@@ -829,6 +984,7 @@ class GtdController extends ChangeNotifier {
     _focusTimer?.cancel();
     final earnedXp = _focusPresetMinutes >= 50 ? 60 : 35;
     _isFocusRunning = false;
+    _focusEndTime = null;
     _data.focusMinutesToday += _focusPresetMinutes;
     _data.disciplineXp += earnedXp;
     _focusSecondsLeft = _focusPresetMinutes * 60;
