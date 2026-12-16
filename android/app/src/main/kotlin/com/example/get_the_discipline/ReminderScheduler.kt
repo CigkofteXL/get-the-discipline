@@ -22,7 +22,6 @@ object ReminderScheduler {
     const val EXTRA_BODY = "reminder_body"
     const val EXTRA_HOUR = "reminder_hour"
     const val EXTRA_MINUTE = "reminder_minute"
-    const val EXTRA_FOCUS_MINUTES = "focus_minutes"
 
     private const val FOCUS_NOTIFICATION_ID = 1998
     private const val PREFS_NAME = "gtd_native_prefs"
@@ -44,12 +43,18 @@ object ReminderScheduler {
         scheduleFromJson(context, saved)
     }
 
-    fun scheduleFocusNotification(context: Context, delaySeconds: Int, minutes: Int) {
-        val safeDelay = delaySeconds.coerceAtLeast(1)
+    fun scheduleFocusEndNotification(
+        context: Context,
+        triggerAtMillis: Long,
+        title: String,
+        body: String
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_FOCUS_DONE
-            putExtra(EXTRA_FOCUS_MINUTES, minutes.coerceAtLeast(1))
+            putExtra(EXTRA_ID, FOCUS_NOTIFICATION_ID)
+            putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_BODY, body)
         }
         val pending = PendingIntent.getBroadcast(
             context,
@@ -57,11 +62,12 @@ object ReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val triggerAt = System.currentTimeMillis() + safeDelay * 1000L
-        scheduleAlarmAt(alarmManager, triggerAt, pending)
+
+        val safeTrigger = maxOf(triggerAtMillis, System.currentTimeMillis() + 1000L)
+        scheduleAlarmAt(alarmManager, safeTrigger, pending)
     }
 
-    fun cancelFocusNotification(context: Context) {
+    fun cancelFocusEndNotification(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_FOCUS_DONE
@@ -220,7 +226,7 @@ object ReminderScheduler {
                 "Hatırlatıcılar",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Sabah, riskli saat, akşam ve odak bildirimleri"
+                description = "Sabah, riskli saat, akşam ve odak bitiş bildirimleri"
             }
             manager.createNotificationChannel(channel)
         }
