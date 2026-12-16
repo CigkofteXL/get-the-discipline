@@ -15,10 +15,15 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  static const int _totalSteps = 4;
+
   int _step = 0;
   int _cleanDaysAgo = 0;
   DateTime? _customStartDate;
   final Set<String> _selectedTriggers = {'Gece Geç Saat', 'Stres'};
+  late final TextEditingController _addictionController;
+  late final TextEditingController _moneyController;
+  late final TextEditingController _minutesController;
   late final TextEditingController _manifestoController;
 
   static const List<({int days, String label, String sub})> _dayPresets = [
@@ -31,13 +36,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const List<String> _manifestoPresets = [
     'Anlık hazlar için özsaygımı ve geleceğimi satmayacağım.',
-    'Zihnime, vaktüme ve bedenime tam hakimiyet kuruyorum.',
+    'Zihnime, vaktime ve bedenime hakim olacağım.',
     'Zor anlarda kaçmak yerine sorumluluk alıyorum.',
   ];
 
   @override
   void initState() {
     super.initState();
+    _addictionController = TextEditingController();
+    _moneyController = TextEditingController();
+    _minutesController = TextEditingController();
     _manifestoController = TextEditingController(
       text: widget.controller.manifesto,
     );
@@ -45,6 +53,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _addictionController.dispose();
+    _moneyController.dispose();
+    _minutesController.dispose();
     _manifestoController.dispose();
     super.dispose();
   }
@@ -53,6 +64,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_customStartDate != null) return _customStartDate!;
     if (_cleanDaysAgo <= 0) return DateTime.now();
     return DateTime.now().subtract(Duration(days: _cleanDaysAgo));
+  }
+
+  String get _resolvedAddictionName {
+    final name = _addictionController.text.trim();
+    return name.isEmpty ? 'Hedefim' : name;
+  }
+
+  double get _resolvedDailyMoney {
+    final raw = _moneyController.text.trim().replaceAll(',', '.');
+    return double.tryParse(raw) ?? 0;
+  }
+
+  int get _resolvedDailyMinutes {
+    return int.tryParse(_minutesController.text.trim()) ?? 0;
   }
 
   Future<void> _pickCustomDate() async {
@@ -90,25 +115,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  void _next() {
-    HapticFeedback.lightImpact();
-    if (_step < 2) {
-      setState(() => _step += 1);
-      return;
-    }
+  void _finish() {
     widget.controller.completeOnboarding(
+      addictionName: _resolvedAddictionName,
+      dailyMoneyCost: _resolvedDailyMoney,
+      dailyMinutesSpent: _resolvedDailyMinutes,
       streakStart: _resolvedStartDate,
       triggers: _selectedTriggers.toList(),
       manifesto: _manifestoController.text,
     );
   }
 
-  void _skip() {
-    widget.controller.completeOnboarding(
-      streakStart: _resolvedStartDate,
-      triggers: _selectedTriggers.toList(),
-      manifesto: _manifestoController.text,
-    );
+  void _next() {
+    HapticFeedback.lightImpact();
+    if (_step < _totalSteps - 1) {
+      setState(() => _step += 1);
+      return;
+    }
+    _finish();
   }
 
   String _formatDate(DateTime dt) {
@@ -123,7 +147,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       backgroundColor: GtdColors.bg,
       body: Stack(
         children: [
-          // Subtle top ambient glow
           Positioned(
             top: -120,
             left: 0,
@@ -181,14 +204,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(width: 16),
                           Expanded(
                             child: Row(
-                              children: List.generate(3, (i) {
+                              children: List.generate(_totalSteps, (i) {
                                 final active = i <= _step;
                                 return Expanded(
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 240),
                                     height: 3,
                                     margin: EdgeInsets.only(
-                                      right: i < 2 ? 6 : 0,
+                                      right: i < _totalSteps - 1 ? 6 : 0,
                                     ),
                                     decoration: BoxDecoration(
                                       color: active
@@ -203,7 +226,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                           const SizedBox(width: 12),
                           TextButton(
-                            onPressed: _skip,
+                            onPressed: _finish,
                             style: TextButton.styleFrom(
                               foregroundColor: GtdColors.textMuted,
                               padding: const EdgeInsets.symmetric(
@@ -245,7 +268,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             elevation: 0,
                           ),
                           child: Text(
-                            _step < 2 ? 'DEVAM ET' : 'SİSTEMİ BAŞLAT',
+                            _step < _totalSteps - 1 ? 'DEVAM ET' : 'BAŞLA',
                             style: GtdText.label(
                               size: 12,
                               color: GtdColors.bg,
@@ -267,11 +290,134 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _buildStep() {
     if (_step == 0) {
+      final currentText = _addictionController.text.trim();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ADIM 01 / 03',
+            'ADIM 01 / 04',
+            style: GtdText.label(color: GtdColors.accent),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Neyi bırakmak istiyorsun?',
+            style: GtdText.display(
+              size: 30,
+              letterSpacing: -0.8,
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'İlk sayacını seç ya da kendi hedefini yaz. İstersen sonra birden fazla sayaç ekleyebilirsin.',
+            style: TextStyle(
+              fontSize: 14,
+              color: GtdColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 22),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: kAddictionPresets.map((preset) {
+              final selected =
+                  currentText.toLowerCase() == preset.toLowerCase();
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _addictionController.text = preset);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? GtdColors.accentSoft
+                        : GtdColors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: selected
+                          ? GtdColors.accent
+                          : GtdColors.borderSubtle,
+                    ),
+                  ),
+                  child: Text(
+                    preset,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? GtdColors.accent
+                          : GtdColors.textSecondary,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _addictionController,
+            maxLength: 28,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(fontSize: 14, color: GtdColors.textPrimary),
+            decoration: gtdInputDecoration(
+              'Veya kendi hedefini yaz (örn. Bahis, Kahve, Reels)',
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'TASARRUF HESABI (İSTEĞE BAĞLI)',
+            style: GtdText.label(size: 10, letterSpacing: 1.4),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _moneyController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: GtdColors.textPrimary,
+                  ),
+                  decoration: gtdInputDecoration('Günlük TL (örn. 90)'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _minutesController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: GtdColors.textPrimary,
+                  ),
+                  decoration: gtdInputDecoration('Günlük dk (örn. 60)'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    if (_step == 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'ADIM 02 / 04',
             style: GtdText.label(color: GtdColors.accent),
           ),
           const SizedBox(height: 12),
@@ -284,9 +430,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Zaten birkaç gündür temizsen serini sıfırlamadan doğrudan taşıyabilirsin.',
-            style: TextStyle(
+          Text(
+            '$_resolvedAddictionName için zaten birkaç gündür temizsen serini sıfırlamadan doğrudan taşıyabilirsin.',
+            style: const TextStyle(
               fontSize: 14,
               color: GtdColors.textSecondary,
               height: 1.5,
@@ -397,12 +543,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
     }
 
-    if (_step == 1) {
+    if (_step == 2) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ADIM 02 / 03',
+            'ADIM 03 / 04',
             style: GtdText.label(color: GtdColors.accent),
           ),
           const SizedBox(height: 12),
@@ -416,7 +562,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Düşmanı tanımak kontrolün yarısıdır. Birden fazla seçebilirsin.',
+            'Tetikleyiciyi tanımak önlem almayı kolaylaştırır. Birden fazla seçebilirsin.',
             style: TextStyle(
               fontSize: 14,
               color: GtdColors.textSecondary,
@@ -485,7 +631,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Seçtiğin tetikleyiciler (${_selectedTriggers.join(', ')}) analiz ekranında öncelikli olarak izlenir.',
+                    'Seçtiğin tetikleyiciler (${_selectedTriggers.join(', ')}) Ayarlar bölümünde izlenir; istediğin zaman değiştirebilirsin.',
                     style: const TextStyle(
                       fontSize: 12,
                       color: GtdColors.textSecondary,
@@ -504,12 +650,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'ADIM 03 / 03',
+          'ADIM 04 / 04',
           style: GtdText.label(color: GtdColors.accent),
         ),
         const SizedBox(height: 12),
         Text(
-          'Tek cümlelik yeminin.',
+          'Neden başlıyorsun?',
           style: GtdText.display(
             size: 30,
             letterSpacing: -0.8,
@@ -518,7 +664,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Kriz anında ekranı açtığında seni durduracak en net sebebi yaz.',
+          'Zorlandığın anda ekranı açtığında seni durduracak en net sebebi yaz.',
           style: TextStyle(
             fontSize: 14,
             color: GtdColors.textSecondary,
