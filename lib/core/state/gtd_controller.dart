@@ -51,6 +51,7 @@ class GtdController extends ChangeNotifier {
   bool get isStrictModeLocked => _strictMode.enabled;
   bool get batteryOptimizationIgnored => _batteryOptimizationIgnored;
   List<ReminderConfig> get reminders => List.unmodifiable(_data.reminders);
+  List<String> get panicActions => List.unmodifiable(_data.panicActions);
 
   bool get hasAppPin => _data.appPin.length == 4;
   bool get discreetMode => _data.discreetMode;
@@ -101,6 +102,41 @@ class GtdController extends ChangeNotifier {
   bool get hasAnySavingsConfig => _data.addictions.any(
         (a) => a.dailyMoneyCost > 0 || a.dailyMinutesSpent > 0,
       );
+
+  RiskyHourInsight? get riskyHourInsight {
+    final entries = activeAddiction.relapses;
+    if (entries.isEmpty) return null;
+
+    final bucketCounts = List<int>.filled(8, 0); // 8 x 3-hour windows
+    for (final entry in entries) {
+      final bucket = (entry.date.hour ~/ 3).clamp(0, 7);
+      bucketCounts[bucket] += 1;
+    }
+
+    int bestBucket = 0;
+    int bestCount = 0;
+    for (int i = 0; i < bucketCounts.length; i++) {
+      if (bucketCounts[i] > bestCount) {
+        bestCount = bucketCounts[i];
+        bestBucket = i;
+      }
+    }
+    if (bestCount == 0) return null;
+
+    final startHour = bestBucket * 3;
+    final endHour = (startHour + 3) % 24;
+    final reminderHour = (startHour + 23) % 24; // 30 mins before window start
+    const reminderMinute = 30;
+
+    return RiskyHourInsight(
+      startHour: startHour,
+      endHour: endHour,
+      count: bestCount,
+      totalRelapses: entries.length,
+      recommendedReminderHour: reminderHour,
+      recommendedReminderMinute: reminderMinute,
+    );
+  }
 
   Duration get urgeCooldownRemaining {
     final last = _data.lastUrgeRecordedAt;
@@ -176,6 +212,15 @@ class GtdController extends ChangeNotifier {
     final currentSeconds = _elapsed.inSeconds - (prevDays * 86400);
     return (currentSeconds / totalSeconds).clamp(0.0, 1.0);
   }
+
+  void setOpenPanicHandler(VoidCallback? onOpenPanic) {
+    _native.setOpenPanicHandler(onOpenPanic);
+  }
+
+  Future<bool> consumePendingPanicLaunch() =>
+      _native.consumePendingPanicLaunch();
+
+  Future<bool> requestAddPanicTile() => _native.requestAddPanicTile();
 
   Future<void> init() async {
     _data = await _storage.load();
@@ -387,6 +432,31 @@ class GtdController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ==================== PANIC ACTIONS ====================
+  bool addPanicAction(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty || _data.panicActions.contains(clean)) return false;
+    _data.panicActions.add(clean);
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  bool removePanicAction(String action) {
+    if (_data.panicActions.length <= 1) return false;
+    final removed = _data.panicActions.remove(action);
+    if (!removed) return false;
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  void resetPanicActions() {
+    _data.panicActions = List<String>.from(kDefaultPanicActions);
+    _persist();
+    notifyListeners();
+  }
+
   // ==================== BACKUP / RESTORE (JSON) ====================
   String exportBackupJson() {
     return const JsonEncoder.withIndent('  ').convert(_data.toJson());
@@ -441,6 +511,35 @@ class GtdController extends ChangeNotifier {
     await _persist();
     await _syncRemindersNative();
     notifyListeners();
+  }
+
+  Future<bool> applyRiskyHourReminder(int hour, int minute) async {
+    if (_native.isSupported) {
+      final granted = await _native.requestNotificationPermission();
+      if (!granted) return false;
+    }
+    var idx = _data.reminders.indexWhere((r) => r.id == 1003);
+    if (idx == -1) {
+      _data.reminders.add(
+        ReminderConfig(
+          id: 1003,
+          label: 'Riskli Saat Uyarısı',
+          title: 'Dikkatli saatler',
+          body: 'Yalnız kalma, telefonu elinden bırak ve günü temiz kapat.',
+          hour: hour.clamp(0, 23),
+          minute: minute.clamp(0, 59),
+          enabled: true,
+        ),
+      );
+    } else {
+      _data.reminders[idx].hour = hour.clamp(0, 23);
+      _data.reminders[idx].minute = minute.clamp(0, 59);
+      _data.reminders[idx].enabled = true;
+    }
+    await _persist();
+    await _syncRemindersNative();
+    notifyListeners();
+    return true;
   }
 
   Future<bool> sendTestNotification() async {
@@ -889,7 +988,7 @@ class GtdController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addBlockedDomain(String raw) {
+  String _normalizeDomain(String raw) {
     var clean = raw
         .trim()
         .toLowerCase()
@@ -899,12 +998,32 @@ class GtdController extends ChangeNotifier {
     if (slashIdx != -1) clean = clean.substring(0, slashIdx);
     final colonIdx = clean.indexOf(':');
     if (colonIdx != -1) clean = clean.substring(0, colonIdx);
-    clean = clean.replaceFirst(RegExp(r'^www\.'), '');
+    return clean.replaceFirst(RegExp(r'^www\.'), '');
+  }
+
+  void addBlockedDomain(String raw) {
+    final clean = _normalizeDomain(raw);
     if (clean.isEmpty || _data.blockedDomains.contains(clean)) return;
     _data.blockedDomains.insert(0, clean);
     _persist();
     unawaited(_native.updateBlockedDomains(_data.blockedDomains));
     notifyListeners();
+  }
+
+  int addDomainPack(List<String> domains) {
+    int added = 0;
+    for (final raw in domains) {
+      final clean = _normalizeDomain(raw);
+      if (clean.isEmpty || _data.blockedDomains.contains(clean)) continue;
+      _data.blockedDomains.add(clean);
+      added += 1;
+    }
+    if (added > 0) {
+      _persist();
+      unawaited(_native.updateBlockedDomains(_data.blockedDomains));
+      notifyListeners();
+    }
+    return added;
   }
 
   bool removeBlockedDomain(String domain) {
