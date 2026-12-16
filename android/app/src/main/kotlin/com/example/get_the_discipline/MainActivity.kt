@@ -3,11 +3,14 @@ package com.example.get_the_discipline
 import android.Manifest
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -124,6 +127,39 @@ class MainActivity : FlutterActivity() {
                         result.success(shown)
                     }
 
+                    "scheduleFocusEndNotification" -> {
+                        val triggerAt = (call.argument<Number>("triggerAtMillis"))?.toLong() ?: 0L
+                        val title = call.argument<String>("title") ?: "Odak süresi tamamlandı"
+                        val body = call.argument<String>("body")
+                            ?: "Tebrikler, odak bloğunu bitirdin."
+                        if (triggerAt > 0L) {
+                            ReminderScheduler.scheduleFocusEndNotification(this, triggerAt, title, body)
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    "cancelFocusEndNotification" -> {
+                        ReminderScheduler.cancelFocusEndNotification(this)
+                        result.success(true)
+                    }
+
+                    // ==================== BATTERY OPTIMIZATION ====================
+                    "isIgnoringBatteryOptimizations" -> {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                            result.success(true)
+                        } else {
+                            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                            result.success(pm?.isIgnoringBatteryOptimizations(packageName) == true)
+                        }
+                    }
+
+                    "openBatteryOptimizationSettings" -> {
+                        val opened = openBatterySettingsWithFallback()
+                        result.success(opened)
+                    }
+
                     // ==================== STRICT MODE ====================
                     "getStrictModeStatus" -> {
                         result.success(StrictModeManager.getStatusMap(this))
@@ -157,6 +193,27 @@ class MainActivity : FlutterActivity() {
 
                     "removeDeviceAdmin" -> {
                         result.success(StrictModeManager.removeDeviceAdmin(this))
+                    }
+
+                    "openDeviceAdminSettings" -> {
+                        val opened = try {
+                            val direct = Intent().apply {
+                                component = ComponentName(
+                                    "com.android.settings",
+                                    "com.android.settings.DeviceAdminSettings"
+                                )
+                            }
+                            startActivity(direct)
+                            true
+                        } catch (_: Exception) {
+                            try {
+                                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                                true
+                            } catch (_: Exception) {
+                                false
+                            }
+                        }
+                        result.success(opened)
                     }
 
                     "openAccessibilitySettings" -> {
@@ -225,6 +282,26 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun openBatterySettingsWithFallback(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                return true
+            } catch (_: Exception) {
+            }
+        }
+        return try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun launchVpnService(domains: ArrayList<String>) {
