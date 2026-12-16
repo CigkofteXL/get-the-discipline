@@ -432,6 +432,8 @@ class GtdSnapshot {
     required this.tasks,
     required this.blockedDomains,
     List<ReminderConfig>? reminders,
+    this.appPin,
+    this.discreetMode = false,
   }) : reminders = reminders ?? defaultReminders();
 
   bool onboardingCompleted;
@@ -450,12 +452,14 @@ class GtdSnapshot {
   List<DisciplineTask> tasks;
   List<String> blockedDomains;
   List<ReminderConfig> reminders;
+  String? appPin;
+  bool discreetMode;
 
   AddictionTracker get activeAddiction {
     if (addictions.isEmpty) {
       final created = AddictionTracker(
         id: 'default',
-        name: 'PMO',
+        name: 'Hedefim',
         streakStart: DateTime.now(),
       );
       addictions.add(created);
@@ -527,6 +531,8 @@ class GtdSnapshot {
       ],
       blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
       reminders: defaultReminders(),
+      appPin: null,
+      discreetMode: false,
     );
   }
 
@@ -547,6 +553,8 @@ class GtdSnapshot {
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'blockedDomains': blockedDomains,
         'reminders': reminders.map((r) => r.toJson()).toList(),
+        'appPin': appPin,
+        'discreetMode': discreetMode,
       };
 
   factory GtdSnapshot.fromJson(Map<String, dynamic> json) {
@@ -631,6 +639,12 @@ class GtdSnapshot {
             .map(ReminderConfig.fromJson)
             .toList();
 
+    final rawPin = (json['appPin'] as String?)?.trim();
+    final validPin =
+        (rawPin != null && rawPin.length == 4 && int.tryParse(rawPin) != null)
+            ? rawPin
+            : null;
+
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       addictions: parsedAddictions,
@@ -659,6 +673,8 @@ class GtdSnapshot {
           ? fallback.blockedDomains
           : rawDomains.map((e) => e.toString()).toList(),
       reminders: parsedReminders,
+      appPin: validPin,
+      discreetMode: json['discreetMode'] as bool? ?? false,
     );
   }
 }
