@@ -87,6 +87,24 @@ class NativeBridge {
   bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  void setOnOpenPanicHandler(VoidCallback? handler) {
+    if (!isSupported) return;
+    if (handler == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'openPanic') {
+        handler();
+      }
+    });
+  }
+
+  Future<bool> consumeInitialPanicRequest() =>
+      _invokeBool('consumeInitialPanicRequest');
+
+  Future<bool> requestAddPanicTile() => _invokeBool('requestAddPanicTile');
+
   Future<bool> _invokeBool(String method, [Map<String, dynamic>? args]) async {
     if (!isSupported) return false;
     try {
@@ -151,26 +169,26 @@ class NativeBridge {
         'body': body,
       });
 
-  Future<bool> scheduleFocusEndNotification({
-    required int triggerAtMillis,
-    required String title,
-    required String body,
-  }) =>
-      _invokeBool('scheduleFocusEndNotification', {
-        'triggerAtMillis': triggerAtMillis,
-        'title': title,
-        'body': body,
-      });
+  Future<void> scheduleFocusNotification({
+    required int delaySeconds,
+    required int minutes,
+  }) async {
+    await _invokeBool('scheduleFocusNotification', {
+      'delaySeconds': delaySeconds,
+      'minutes': minutes,
+    });
+  }
 
-  Future<bool> cancelFocusEndNotification() =>
-      _invokeBool('cancelFocusEndNotification');
+  Future<void> cancelFocusNotification() async {
+    await _invokeBool('cancelFocusNotification');
+  }
 
   // ==================== BATTERY OPTIMIZATION ====================
   Future<bool> isIgnoringBatteryOptimizations() =>
       _invokeBool('isIgnoringBatteryOptimizations');
 
-  Future<bool> openBatteryOptimizationSettings() =>
-      _invokeBool('openBatteryOptimizationSettings');
+  Future<bool> requestIgnoreBatteryOptimizations() =>
+      _invokeBool('requestIgnoreBatteryOptimizations');
 
   // ==================== STRICT MODE ====================
   Future<StrictModeStatus> getStrictModeStatus() async {
