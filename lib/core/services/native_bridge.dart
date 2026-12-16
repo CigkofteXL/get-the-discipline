@@ -87,23 +87,18 @@ class NativeBridge {
   bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  void setOnOpenPanicHandler(VoidCallback? handler) {
+  void setOpenPanicHandler(VoidCallback? onOpenPanic) {
     if (!isSupported) return;
-    if (handler == null) {
+    if (onOpenPanic == null) {
       _channel.setMethodCallHandler(null);
       return;
     }
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'openPanic') {
-        handler();
+        onOpenPanic();
       }
     });
   }
-
-  Future<bool> consumeInitialPanicRequest() =>
-      _invokeBool('consumeInitialPanicRequest');
-
-  Future<bool> requestAddPanicTile() => _invokeBool('requestAddPanicTile');
 
   Future<bool> _invokeBool(String method, [Map<String, dynamic>? args]) async {
     if (!isSupported) return false;
@@ -116,6 +111,11 @@ class NativeBridge {
       return false;
     }
   }
+
+  Future<bool> consumePendingPanicLaunch() =>
+      _invokeBool('consumePendingPanicLaunch');
+
+  Future<bool> requestAddPanicTile() => _invokeBool('requestAddPanicTile');
 
   Future<bool> startVpn(List<String> domains) =>
       _invokeBool('startVpn', {'domains': domains});
