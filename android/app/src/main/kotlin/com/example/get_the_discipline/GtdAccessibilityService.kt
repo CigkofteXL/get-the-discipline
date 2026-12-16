@@ -231,6 +231,7 @@ class GtdAccessibilityService : AccessibilityService() {
         private val APP_MARKERS = arrayOf(
             "get the discipline",
             "get_the_discipline",
+            "com.haduva.gtd",
             "com.example.get_the_discipline"
         )
 
