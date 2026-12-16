@@ -151,6 +151,27 @@ class NativeBridge {
         'body': body,
       });
 
+  Future<void> scheduleFocusNotification({
+    required int delaySeconds,
+    required int minutes,
+  }) async {
+    await _invokeBool('scheduleFocusNotification', {
+      'delaySeconds': delaySeconds,
+      'minutes': minutes,
+    });
+  }
+
+  Future<void> cancelFocusNotification() async {
+    await _invokeBool('cancelFocusNotification');
+  }
+
+  // ==================== BATTERY OPTIMIZATION ====================
+  Future<bool> isIgnoringBatteryOptimizations() =>
+      _invokeBool('isIgnoringBatteryOptimizations');
+
+  Future<bool> requestIgnoreBatteryOptimizations() =>
+      _invokeBool('requestIgnoreBatteryOptimizations');
+
   // ==================== STRICT MODE ====================
   Future<StrictModeStatus> getStrictModeStatus() async {
     if (!isSupported) return const StrictModeStatus.initial();
@@ -182,6 +203,9 @@ class NativeBridge {
   Future<bool> requestDeviceAdmin() => _invokeBool('requestDeviceAdmin');
 
   Future<bool> removeDeviceAdmin() => _invokeBool('removeDeviceAdmin');
+
+  Future<bool> openDeviceAdminSettings() =>
+      _invokeBool('openDeviceAdminSettings');
 
   Future<bool> openAccessibilitySettings() =>
       _invokeBool('openAccessibilitySettings');
