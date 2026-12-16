@@ -151,26 +151,26 @@ class NativeBridge {
         'body': body,
       });
 
-  Future<void> scheduleFocusNotification({
-    required int delaySeconds,
-    required int minutes,
-  }) async {
-    await _invokeBool('scheduleFocusNotification', {
-      'delaySeconds': delaySeconds,
-      'minutes': minutes,
-    });
-  }
+  Future<bool> scheduleFocusEndNotification({
+    required int triggerAtMillis,
+    required String title,
+    required String body,
+  }) =>
+      _invokeBool('scheduleFocusEndNotification', {
+        'triggerAtMillis': triggerAtMillis,
+        'title': title,
+        'body': body,
+      });
 
-  Future<void> cancelFocusNotification() async {
-    await _invokeBool('cancelFocusNotification');
-  }
+  Future<bool> cancelFocusEndNotification() =>
+      _invokeBool('cancelFocusEndNotification');
 
   // ==================== BATTERY OPTIMIZATION ====================
   Future<bool> isIgnoringBatteryOptimizations() =>
       _invokeBool('isIgnoringBatteryOptimizations');
 
-  Future<bool> requestIgnoreBatteryOptimizations() =>
-      _invokeBool('requestIgnoreBatteryOptimizations');
+  Future<bool> openBatteryOptimizationSettings() =>
+      _invokeBool('openBatteryOptimizationSettings');
 
   // ==================== STRICT MODE ====================
   Future<StrictModeStatus> getStrictModeStatus() async {
