@@ -15,6 +15,102 @@ const List<String> kAddictionPresets = [
   'Şeker / Abur Cubur',
 ];
 
+const List<String> kDefaultPanicActions = [
+  'Telefonu bırak ve hemen ayağa kalk.',
+  'Yüzünü ve enseni soğuk suyla yıka.',
+  'Hemen 20 şınav veya 30 squat çek.',
+  'Yalnız olduğun odadan hemen çık.',
+];
+
+class DomainPack {
+  const DomainPack({
+    required this.name,
+    required this.domains,
+  });
+
+  final String name;
+  final List<String> domains;
+}
+
+const List<DomainPack> kDomainPacks = [
+  DomainPack(
+    name: 'Sosyal Medya',
+    domains: [
+      'instagram.com',
+      'tiktok.com',
+      'x.com',
+      'twitter.com',
+      'reddit.com',
+      'facebook.com',
+      'snapchat.com',
+    ],
+  ),
+  DomainPack(
+    name: 'Video / Yayın',
+    domains: [
+      'youtube.com',
+      'youtu.be',
+      'twitch.tv',
+      'kick.com',
+      'dailymotion.com',
+    ],
+  ),
+  DomainPack(
+    name: 'Bahis / Kumar',
+    domains: [
+      'nesine.com',
+      'bilyoner.com',
+      'misli.com',
+      'iddaa.com',
+      'tuttur.com',
+      'bet365.com',
+      'stake.com',
+    ],
+  ),
+  DomainPack(
+    name: 'Yetişkin İçerik',
+    domains: [
+      'pornhub.com',
+      'xvideos.com',
+      'xnxx.com',
+      'onlyfans.com',
+      'xhamster.com',
+      'redtube.com',
+    ],
+  ),
+];
+
+class RiskyHourInsight {
+  const RiskyHourInsight({
+    required this.startHour,
+    required this.endHour,
+    required this.count,
+    required this.totalRelapses,
+    required this.recommendedReminderHour,
+    required this.recommendedReminderMinute,
+  });
+
+  final int startHour;
+  final int endHour;
+  final int count;
+  final int totalRelapses;
+  final int recommendedReminderHour;
+  final int recommendedReminderMinute;
+
+  String get windowLabel {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(startHour)}:00 – ${two(endHour % 24)}:00';
+  }
+
+  String get reminderTimeLabel {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(recommendedReminderHour)}:${two(recommendedReminderMinute)}';
+  }
+
+  int get percentage =>
+      totalRelapses <= 0 ? 0 : ((count / totalRelapses) * 100).round();
+}
+
 String normalizeTaskCategory(String raw) {
   switch (raw.trim()) {
     case 'beden':
@@ -432,9 +528,11 @@ class GtdSnapshot {
     required this.tasks,
     required this.blockedDomains,
     List<ReminderConfig>? reminders,
+    List<String>? panicActions,
     this.appPin = '',
     this.discreetMode = false,
-  }) : reminders = reminders ?? defaultReminders();
+  })  : reminders = reminders ?? defaultReminders(),
+        panicActions = panicActions ?? List<String>.from(kDefaultPanicActions);
 
   bool onboardingCompleted;
   List<AddictionTracker> addictions;
@@ -452,6 +550,7 @@ class GtdSnapshot {
   List<DisciplineTask> tasks;
   List<String> blockedDomains;
   List<ReminderConfig> reminders;
+  List<String> panicActions;
   String appPin;
   bool discreetMode;
 
@@ -531,6 +630,7 @@ class GtdSnapshot {
       ],
       blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
       reminders: defaultReminders(),
+      panicActions: List<String>.from(kDefaultPanicActions),
       appPin: '',
       discreetMode: false,
     );
@@ -553,6 +653,7 @@ class GtdSnapshot {
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'blockedDomains': blockedDomains,
         'reminders': reminders.map((r) => r.toJson()).toList(),
+        'panicActions': panicActions,
         'appPin': appPin,
         'discreetMode': discreetMode,
       };
@@ -566,6 +667,7 @@ class GtdSnapshot {
     final rawCategories = json['taskCategories'] as List<dynamic>?;
     final rawAddictions = json['addictions'] as List<dynamic>?;
     final rawReminders = json['reminders'] as List<dynamic>?;
+    final rawPanicActions = json['panicActions'] as List<dynamic>?;
 
     List<AddictionTracker> parsedAddictions = [];
     if (rawAddictions != null && rawAddictions.isNotEmpty) {
@@ -639,6 +741,13 @@ class GtdSnapshot {
             .map(ReminderConfig.fromJson)
             .toList();
 
+    final parsedPanicActions = rawPanicActions == null
+        ? List<String>.from(kDefaultPanicActions)
+        : rawPanicActions
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+
     final rawPin = (json['appPin'] as String? ?? '').trim();
     final validPin = RegExp(r'^\d{4}$').hasMatch(rawPin) ? rawPin : '';
 
@@ -670,6 +779,9 @@ class GtdSnapshot {
           ? fallback.blockedDomains
           : rawDomains.map((e) => e.toString()).toList(),
       reminders: parsedReminders,
+      panicActions: parsedPanicActions.isEmpty
+          ? List<String>.from(kDefaultPanicActions)
+          : parsedPanicActions,
       appPin: validPin,
       discreetMode: json['discreetMode'] as bool? ?? false,
     );
