@@ -169,6 +169,311 @@ class _ShieldScreenState extends State<ShieldScreen> {
     );
   }
 
+  void _openPinSheet() {
+    final c = widget.controller;
+    final hasPin = c.hasAppPin;
+    String currentPin = '';
+    String newPin = '';
+    String confirmPin = '';
+    String errorText = '';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtdColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: GtdColors.borderStrong),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            void save() {
+              if (hasPin && !c.verifyAppPin(currentPin)) {
+                setSheet(() => errorText = 'Mevcut PIN hatalı.');
+                return;
+              }
+              if (!RegExp(r'^\d{4}$').hasMatch(newPin)) {
+                setSheet(() => errorText = 'Yeni PIN 4 rakamdan oluşmalıdır.');
+                return;
+              }
+              if (newPin != confirmPin) {
+                setSheet(() => errorText = 'Yeni PIN tekrarı eşleşmiyor.');
+                return;
+              }
+              c.setAppPin(newPin);
+              Navigator.of(ctx).pop();
+              _toast(hasPin ? 'Uygulama PIN’i güncellendi.' : 'Uygulama PIN’i aktif edildi.');
+            }
+
+            void removePin() {
+              if (!c.verifyAppPin(currentPin)) {
+                setSheet(() => errorText = 'Kaldırmak için mevcut PIN’i gir.');
+                return;
+              }
+              c.clearAppPin();
+              Navigator.of(ctx).pop();
+              _toast('Uygulama PIN kilidi kaldırıldı.');
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 22,
+                right: 22,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: GtdColors.borderStrong,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      hasPin ? 'UYGULAMA PIN’İNİ DÜZENLE' : '4 HANELİ PIN OLUŞTUR',
+                      style: GtdText.label(color: GtdColors.accent),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Uygulama açılışında ve arka plandan döndüğünde 4 haneli PIN sorulur.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: GtdColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (hasPin) ...[
+                      TextFormField(
+                        obscureText: true,
+                        maxLength: 4,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (v) => currentPin = v,
+                        style: const TextStyle(color: GtdColors.textPrimary),
+                        decoration: gtdInputDecoration('Mevcut 4 haneli PIN'),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    TextFormField(
+                      obscureText: true,
+                      maxLength: 4,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (v) => newPin = v,
+                      style: const TextStyle(color: GtdColors.textPrimary),
+                      decoration: gtdInputDecoration('Yeni 4 haneli PIN'),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      obscureText: true,
+                      maxLength: 4,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (v) => confirmPin = v,
+                      style: const TextStyle(color: GtdColors.textPrimary),
+                      decoration: gtdInputDecoration('Yeni PIN (Tekrar)'),
+                    ),
+                    if (errorText.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        errorText,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: GtdColors.danger,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: GtdColors.textPrimary,
+                          foregroundColor: GtdColors.bg,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          hasPin ? 'PIN’İ GÜNCELLE' : 'PIN’İ KAYDET',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    if (hasPin) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton(
+                          onPressed: removePin,
+                          style: TextButton.styleFrom(
+                            foregroundColor: GtdColors.danger,
+                          ),
+                          child: const Text('PIN Kilidini Kaldır'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openImportBackupSheet() {
+    final importController = TextEditingController();
+    bool busy = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtdColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: GtdColors.borderStrong),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 22,
+                right: 22,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: GtdColors.borderStrong,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'YEDEKTEN GERİ YÜKLE (JSON)',
+                          style: GtdText.label(color: GtdColors.accent),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final data = await Clipboard.getData(
+                              Clipboard.kTextPlain,
+                            );
+                            final clip = data?.text?.trim() ?? '';
+                            if (clip.isEmpty) {
+                              _toast('Panoda metin bulunamadı.');
+                              return;
+                            }
+                            importController.text = clip;
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: GtdColors.accent,
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Panodan Yapıştır',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Daha önce kopyaladığın GTD JSON yedeğini buraya yapıştır. Mevcut kayıtların yerine geçer.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: GtdColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: importController,
+                      maxLines: 6,
+                      style: GtdText.mono(
+                        size: 11.5,
+                        color: GtdColors.textPrimary,
+                        letterSpacing: 0.2,
+                      ),
+                      decoration: gtdInputDecoration('{ "addictions": ... }'),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final raw = importController.text.trim();
+                                if (raw.isEmpty) return;
+                                setSheet(() => busy = true);
+                                final ok = await widget.controller
+                                    .importBackupJson(raw);
+                                if (!ctx.mounted) return;
+                                setSheet(() => busy = false);
+                                if (ok) {
+                                  Navigator.of(ctx).pop();
+                                  _toast('Yedek başarıyla geri yüklendi.');
+                                } else {
+                                  _toast(
+                                    'Geçersiz yedek formatı. Tam JSON metnini yapıştırdığından emin ol.',
+                                  );
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: GtdColors.accent,
+                          foregroundColor: GtdColors.bg,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          busy ? 'YÜKLENİYOR...' : 'GERİ YÜKLE',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(importController.dispose);
+  }
+
   Future<void> _pickStreakStart() async {
     final now = DateTime.now();
     final minDate = now.subtract(const Duration(days: 3650));
@@ -469,7 +774,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
       children: [
         AddictionSwitcherBar(controller: c),
 
-        // Strict Mode (DeviceAdmin + Accessibility + Cooldown)
+        // Strict Mode (DeviceAdmin + Accessibility + Battery + Cooldown)
         StrictModeCard(
           controller: c,
           onMessage: _toast,
@@ -601,7 +906,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Custom Domain Blocklist (feeds local VPN blocker directly)
+        // Custom Domain Blocklist
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -725,6 +1030,149 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     ),
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Privacy & App Lock (PIN + Discreet Mode)
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GtdSectionHeader(title: 'GİZLİLİK VE KİLİT'),
+              const SizedBox(height: 12),
+              _settingRow(
+                icon: c.hasAppPin
+                    ? Icons.pin_rounded
+                    : Icons.lock_open_rounded,
+                title: 'Uygulama PIN Kilidi',
+                value: c.hasAppPin
+                    ? 'Aktif (4 haneli PIN) · Değiştir veya kaldır'
+                    : 'Kapalı · Açılışta 4 haneli PIN sor',
+                onTap: _openPinSheet,
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: GtdColors.bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GtdColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.visibility_off_outlined,
+                      size: 18,
+                      color: GtdColors.accent,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Gizli Görünüm',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: GtdColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Başlığı "GTD" yapar ve ana notu dokunana kadar gizler.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: GtdColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _buildSwitch(
+                      value: c.discreetMode,
+                      onChanged: (v) {
+                        HapticFeedback.selectionClick();
+                        c.setDiscreetMode(v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Backup & Restore (JSON)
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GtdSectionHeader(title: 'YEDEKLEME (JSON)'),
+              const SizedBox(height: 6),
+              const Text(
+                'Yeni APK kurarken veya telefon değiştirirken tüm sayaçlarını, takvimini ve görevlerini kaybetmemek için yedeğini kopyalayıp sakla.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: GtdColors.textMuted,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final json = c.exportBackupJson();
+                        _copy(json, 'JSON yedeği');
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      label: const Text(
+                        'Yedeği Kopyala',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: GtdColors.textPrimary,
+                        side: const BorderSide(color: GtdColors.borderSubtle),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _openImportBackupSheet,
+                      icon: const Icon(Icons.restore_rounded, size: 16),
+                      label: const Text(
+                        'Yedekten Yükle',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: GtdColors.textPrimary,
+                        foregroundColor: GtdColors.bg,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -886,7 +1334,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
               _settingRow(
                 icon: Icons.edit_note_rounded,
                 title: 'Neden Başladım? (Ana Not)',
-                value: c.manifesto,
+                value: c.discreetMode ? '••••••••' : c.manifesto,
                 onTap: _openMainNoteSheet,
               ),
             ],
@@ -894,7 +1342,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Personal Reasons (shown inside Panic Mode)
+        // Personal Reasons
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -996,7 +1444,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // DNS Blocking Card (optional system-wide adult filter)
+        // DNS Blocking Card
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
