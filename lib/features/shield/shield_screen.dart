@@ -19,6 +19,7 @@ class ShieldScreen extends StatefulWidget {
 class _ShieldScreenState extends State<ShieldScreen> {
   final TextEditingController _domainController = TextEditingController();
   final TextEditingController _reasonController = TextEditingController();
+  final TextEditingController _panicActionController = TextEditingController();
   bool _vpnBusy = false;
 
   @override
@@ -31,6 +32,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
   void dispose() {
     _domainController.dispose();
     _reasonController.dispose();
+    _panicActionController.dispose();
     super.dispose();
   }
 
@@ -58,6 +60,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
     }
   }
 
+  void _addDomainPack(DomainPack pack) {
+    HapticFeedback.selectionClick();
+    final added = widget.controller.addDomainPack(pack.domains);
+    if (added == 0) {
+      _toast('${pack.name} paketindeki tüm siteler zaten listede.');
+    } else {
+      _toast('${pack.name}: $added yeni site listeye eklendi.');
+    }
+  }
+
   void _removeDomain(String domain) {
     final removed = widget.controller.removeBlockedDomain(domain);
     if (!removed && widget.controller.isStrictModeLocked) {
@@ -70,6 +82,58 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (raw.isEmpty) return;
     widget.controller.addReason(raw);
     _reasonController.clear();
+  }
+
+  void _addPanicAction() {
+    final raw = _panicActionController.text.trim();
+    if (raw.isEmpty) return;
+    final added = widget.controller.addPanicAction(raw);
+    if (added) {
+      _panicActionController.clear();
+      HapticFeedback.selectionClick();
+      _toast('Kriz adımı eklendi.');
+    }
+  }
+
+  void _removePanicAction(String action) {
+    final removed = widget.controller.removePanicAction(action);
+    if (!removed) {
+      _toast('En az 1 kriz adımı kalmalıdır.');
+    }
+  }
+
+  Future<void> _handleAddPanicTile() async {
+    final c = widget.controller;
+    if (!c.isAndroidNativeSupported) {
+      _toast('Hızlı Ayarlar kutucuğu yalnızca Android cihazlarda çalışır.');
+      return;
+    }
+    HapticFeedback.lightImpact();
+    final added = await c.requestAddPanicTile();
+    if (!mounted) return;
+    if (added) {
+      _toast('"GTD Kriz Modu" üst bildirim paneline eklendi.');
+    } else {
+      _toast(
+        'Üst bildirim panelini indir → Düzenle (kalem) → "GTD Kriz Modu" kutucuğunu yukarı sürükle.',
+      );
+    }
+  }
+
+  Future<void> _handleApplyRiskyHourReminder(RiskyHourInsight insight) async {
+    HapticFeedback.selectionClick();
+    final ok = await widget.controller.applyRiskyHourReminder(
+      insight.recommendedReminderHour,
+      insight.recommendedReminderMinute,
+    );
+    if (!mounted) return;
+    if (ok) {
+      _toast(
+        'Riskli Saat Uyarısı her gün ${insight.reminderTimeLabel} için açıldı.',
+      );
+    } else {
+      _toast('Bildirim izni verilmedi. Uygulama ayarlarından izin ver.');
+    }
   }
 
   Future<void> _handleToggleVpn() async {
@@ -203,7 +267,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
               }
               c.setAppPin(newPin);
               Navigator.of(ctx).pop();
-              _toast(hasPin ? 'Uygulama PIN’i güncellendi.' : 'Uygulama PIN’i aktif edildi.');
+              _toast(
+                hasPin
+                    ? 'Uygulama PIN’i güncellendi.'
+                    : 'Uygulama PIN’i aktif edildi.',
+              );
             }
 
             void removePin() {
@@ -240,7 +308,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      hasPin ? 'UYGULAMA PIN’İNİ DÜZENLE' : '4 HANELİ PIN OLUŞTUR',
+                      hasPin
+                          ? 'UYGULAMA PIN’İNİ DÜZENLE'
+                          : '4 HANELİ PIN OLUŞTUR',
                       style: GtdText.label(color: GtdColors.accent),
                     ),
                     const SizedBox(height: 6),
@@ -257,7 +327,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         obscureText: true,
                         maxLength: 4,
                         keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         onChanged: (v) => currentPin = v,
                         style: const TextStyle(color: GtdColors.textPrimary),
                         decoration: gtdInputDecoration('Mevcut 4 haneli PIN'),
@@ -758,9 +830,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
     final relapses = c.relapses;
     final domains = c.blockedDomains;
     final reasons = c.reasons;
+    final panicActions = c.panicActions;
     final reminders = c.reminders;
     final multi = c.addictions.length > 1;
     final strictLocked = c.isStrictModeLocked;
+    final riskyHour = c.riskyHourInsight;
 
     final Map<String, int> triggerCounts = {};
     for (final r in relapses) {
@@ -906,7 +980,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Custom Domain Blocklist
+        // Custom Domain Blocklist + Preset Packs
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -915,12 +989,54 @@ class _ShieldScreenState extends State<ShieldScreen> {
               const SizedBox(height: 6),
               Text(
                 strictLocked
-                    ? 'Katı Mod kilitli: yeni site ekleyebilirsin ama mevcut siteleri silemezsin.'
+                    ? 'Katı Mod kilitli: yeni site veya paket ekleyebilirsin ama mevcut siteleri silemezsin.'
                     : 'Eklediğin siteler (ve alt domainleri) yukarıdaki yerel engelleyici açıkken anında engellenir.',
                 style: TextStyle(
                   fontSize: 11.5,
                   color: strictLocked ? GtdColors.accent : GtdColors.textMuted,
                 ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'HAZIR PAKET EKLE',
+                style: GtdText.label(size: 9.5, letterSpacing: 1.3),
+              ),
+              const SizedBox(height: 7),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: kDomainPacks.map((pack) {
+                  final allAdded =
+                      pack.domains.every((d) => domains.contains(d));
+                  return GestureDetector(
+                    onTap: () => _addDomainPack(pack),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: allAdded ? GtdColors.accentSoft : GtdColors.bg,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: allAdded
+                              ? GtdColors.accent.withValues(alpha: 0.55)
+                              : GtdColors.borderSubtle,
+                        ),
+                      ),
+                      child: Text(
+                        allAdded ? '✓ ${pack.name}' : '+ ${pack.name}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: allAdded
+                              ? GtdColors.accent
+                              : GtdColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: 12),
               Row(
@@ -1286,7 +1402,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: _sendTestNotification,
-                  icon: const Icon(Icons.notifications_active_outlined, size: 15),
+                  icon:
+                      const Icon(Icons.notifications_active_outlined, size: 15),
                   label: const Text(
                     'Test Bildirimi Gönder',
                     style: TextStyle(fontSize: 12.5),
@@ -1337,6 +1454,124 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 value: c.discreetMode ? '••••••••' : c.manifesto,
                 onTap: _openMainNoteSheet,
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Panic Mode Customization + Quick Settings Tile
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: 'KRİZ MODU VE HIZLI KISAYOL',
+                trailing: InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    c.resetPanicActions();
+                    _toast('Kriz adımları varsayılana döndürüldü.');
+                  },
+                  child: const Text(
+                    'Sıfırla',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: GtdColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _settingRow(
+                icon: Icons.flash_on_rounded,
+                title: 'Hızlı Ayarlar Kriz Kutucuğu',
+                value: 'Üst bildirim panelinden tek dokunuşla Kriz Modu’nu aç',
+                onTap: _handleAddPanicTile,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'KRİZ ANINDA UYGULANACAK ADIMLAR',
+                style: GtdText.label(size: 9.5, letterSpacing: 1.3),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _panicActionController,
+                      onSubmitted: (_) => _addPanicAction(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: GtdColors.textPrimary,
+                      ),
+                      decoration: gtdInputDecoration(
+                        'Örn: Abdest al veya dışarı yürüyüşe çık',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: _addPanicAction,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: GtdColors.textPrimary,
+                      foregroundColor: GtdColors.bg,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Icon(Icons.add_rounded, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...panicActions.map((step) {
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GtdColors.bg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: GtdColors.borderSubtle),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 16,
+                        color: GtdColors.danger,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          step,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: GtdColors.textPrimary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => _removePanicAction(step),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: GtdColors.textMuted,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                );
+              }),
             ],
           ),
         ),
@@ -1559,7 +1794,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Trigger Analysis
+        // Trigger & Risky Hour Analysis
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1594,6 +1829,72 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       ),
                     );
                   }).toList(),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (riskyHour != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: GtdColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: GtdColors.danger.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'EN RİSKLİ SAAT DİLİMİ',
+                        style: GtdText.label(
+                          size: 9.5,
+                          color: GtdColors.danger,
+                          letterSpacing: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'En çok ${riskyHour.windowLabel} arasında zorlanıyorsun (${riskyHour.count}/${riskyHour.totalRelapses} kayıt · %${riskyHour.percentage}).',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: GtdColors.textPrimary,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              _handleApplyRiskyHourReminder(riskyHour),
+                          icon: const Icon(
+                            Icons.notifications_active_outlined,
+                            size: 15,
+                          ),
+                          label: Text(
+                            'Bu saate uyarı kur (${riskyHour.reminderTimeLabel})',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: GtdColors.textPrimary,
+                            side: BorderSide(
+                              color: GtdColors.danger.withValues(alpha: 0.6),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
               ],
