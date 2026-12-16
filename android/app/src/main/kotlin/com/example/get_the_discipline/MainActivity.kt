@@ -3,14 +3,17 @@ package com.example.get_the_discipline
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.StatusBarManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -23,10 +26,33 @@ class MainActivity : FlutterActivity() {
     private var pendingVpnDomains: ArrayList<String>? = null
     private var pendingNotifResult: MethodChannel.Result? = null
     private var pendingAdminResult: MethodChannel.Result? = null
+    private var methodChannel: MethodChannel? = null
+    private var openPanicPending: Boolean = false
     private val bgExecutor = Executors.newSingleThreadExecutor()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent?.action == ACTION_OPEN_PANIC) {
+            openPanicPending = true
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_OPEN_PANIC) {
+            val ch = methodChannel
+            if (ch != null) {
+                ch.invokeMethod("openPanic", null)
+            } else {
+                openPanicPending = true
+            }
+        }
+    }
 
     override fun onDestroy() {
         bgExecutor.shutdownNow()
+        methodChannel = null
         super.onDestroy()
     }
 
@@ -34,280 +60,314 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "startVpn" -> {
-                        val rawList = call.argument<List<*>>("domains") ?: emptyList<Any>()
-                        val domains = ArrayList(rawList.map { it.toString() })
-                        GtdVpnService.saveBlockedDomains(this, domains)
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        methodChannel = channel
 
-                        val prepareIntent = VpnService.prepare(this)
-                        if (prepareIntent == null) {
-                            launchVpnService(domains)
-                            result.success(true)
-                        } else {
-                            pendingVpnResult?.success(false)
-                            pendingVpnResult = result
-                            pendingVpnDomains = domains
-                            @Suppress("DEPRECATION")
-                            startActivityForResult(prepareIntent, REQ_VPN)
-                        }
-                    }
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "consumePendingPanicLaunch" -> {
+                    val wasPending = openPanicPending
+                    openPanicPending = false
+                    result.success(wasPending)
+                }
 
-                    "stopVpn" -> {
-                        if (StrictModeManager.isEffectivelyLocked(this)) {
+                "requestAddPanicTile" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val sbm = getSystemService(StatusBarManager::class.java)
+                        if (sbm == null) {
                             result.success(false)
                             return@setMethodCallHandler
                         }
-                        val stopIntent = Intent(this, GtdVpnService::class.java).apply {
-                            action = GtdVpnService.ACTION_STOP
+                        try {
+                            sbm.requestAddTileService(
+                                ComponentName(this, GtdPanicTileService::class.java),
+                                getString(R.string.panic_tile_label),
+                                Icon.createWithResource(this, R.mipmap.ic_launcher),
+                                mainExecutor
+                            ) { code ->
+                                val ok = code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                                    code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                                result.success(ok)
+                            }
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    } else {
+                        result.success(false)
+                    }
+                }
+
+                "startVpn" -> {
+                    val rawList = call.argument<List<*>>("domains") ?: emptyList<Any>()
+                    val domains = ArrayList(rawList.map { it.toString() })
+                    GtdVpnService.saveBlockedDomains(this, domains)
+
+                    val prepareIntent = VpnService.prepare(this)
+                    if (prepareIntent == null) {
+                        launchVpnService(domains)
+                        result.success(true)
+                    } else {
+                        pendingVpnResult?.success(false)
+                        pendingVpnResult = result
+                        pendingVpnDomains = domains
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(prepareIntent, REQ_VPN)
+                    }
+                }
+
+                "stopVpn" -> {
+                    if (StrictModeManager.isEffectivelyLocked(this)) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val stopIntent = Intent(this, GtdVpnService::class.java).apply {
+                        action = GtdVpnService.ACTION_STOP
+                    }
+                    try {
+                        startService(stopIntent)
+                    } catch (_: Exception) {
+                    }
+                    result.success(true)
+                }
+
+                "updateBlockedDomains" -> {
+                    val rawList = call.argument<List<*>>("domains") ?: emptyList<Any>()
+                    val domains = ArrayList(rawList.map { it.toString() })
+                    GtdVpnService.saveBlockedDomains(this, domains)
+                    if (GtdVpnService.isRunning) {
+                        val updateIntent = Intent(this, GtdVpnService::class.java).apply {
+                            action = GtdVpnService.ACTION_UPDATE_DOMAINS
+                            putStringArrayListExtra(GtdVpnService.EXTRA_DOMAINS, domains)
                         }
                         try {
-                            startService(stopIntent)
+                            startService(updateIntent)
                         } catch (_: Exception) {
                         }
-                        result.success(true)
                     }
+                    result.success(true)
+                }
 
-                    "updateBlockedDomains" -> {
-                        val rawList = call.argument<List<*>>("domains") ?: emptyList<Any>()
-                        val domains = ArrayList(rawList.map { it.toString() })
-                        GtdVpnService.saveBlockedDomains(this, domains)
-                        if (GtdVpnService.isRunning) {
-                            val updateIntent = Intent(this, GtdVpnService::class.java).apply {
-                                action = GtdVpnService.ACTION_UPDATE_DOMAINS
-                                putStringArrayListExtra(GtdVpnService.EXTRA_DOMAINS, domains)
-                            }
-                            try {
-                                startService(updateIntent)
-                            } catch (_: Exception) {
-                            }
-                        }
+                "getVpnStatus" -> {
+                    result.success(
+                        mapOf(
+                            "running" to GtdVpnService.isRunning,
+                            "blockedCount" to GtdVpnService.blockedCount.get()
+                        )
+                    )
+                }
+
+                "hasNotificationPermission" -> {
+                    result.success(ReminderScheduler.hasNotificationPermission(this))
+                }
+
+                "requestNotificationPermission" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ReminderScheduler.hasNotificationPermission(this)
+                    ) {
                         result.success(true)
-                    }
-
-                    "getVpnStatus" -> {
-                        result.success(
-                            mapOf(
-                                "running" to GtdVpnService.isRunning,
-                                "blockedCount" to GtdVpnService.blockedCount.get()
-                            )
+                    } else {
+                        pendingNotifResult?.success(false)
+                        pendingNotifResult = result
+                        requestPermissions(
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            REQ_NOTIF
                         )
                     }
+                }
 
-                    "hasNotificationPermission" -> {
-                        result.success(ReminderScheduler.hasNotificationPermission(this))
+                "syncReminders" -> {
+                    val json = call.argument<String>("remindersJson") ?: "[]"
+                    ReminderScheduler.syncReminders(this, json)
+                    result.success(true)
+                }
+
+                "sendTestNotification" -> {
+                    val title = call.argument<String>("title") ?: "Get The Discipline"
+                    val body = call.argument<String>("body")
+                        ?: "Hatırlatıcı bildirimleri sorunsuz çalışıyor."
+                    val shown = ReminderScheduler.showNotification(this, 1999, title, body)
+                    result.success(shown)
+                }
+
+                "scheduleFocusNotification" -> {
+                    val delaySeconds = call.argument<Int>("delaySeconds") ?: 60
+                    val minutes = call.argument<Int>("minutes") ?: 25
+                    ReminderScheduler.scheduleFocusNotification(this, delaySeconds, minutes)
+                    result.success(true)
+                }
+
+                "cancelFocusNotification" -> {
+                    ReminderScheduler.cancelFocusNotification(this)
+                    result.success(true)
+                }
+
+                // ==================== BATTERY OPTIMIZATION ====================
+                "isIgnoringBatteryOptimizations" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                        result.success(true)
+                    } else {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        result.success(pm?.isIgnoringBatteryOptimizations(packageName) == true)
                     }
+                }
 
-                    "requestNotificationPermission" -> {
-                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                            ReminderScheduler.hasNotificationPermission(this)
-                        ) {
-                            result.success(true)
-                        } else {
-                            pendingNotifResult?.success(false)
-                            pendingNotifResult = result
-                            requestPermissions(
-                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                REQ_NOTIF
+                "requestIgnoreBatteryOptimizations" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                        result.success(true)
+                        return@setMethodCallHandler
+                    }
+                    val opened = try {
+                        val intent = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                        true
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                             )
-                        }
-                    }
-
-                    "syncReminders" -> {
-                        val json = call.argument<String>("remindersJson") ?: "[]"
-                        ReminderScheduler.syncReminders(this, json)
-                        result.success(true)
-                    }
-
-                    "sendTestNotification" -> {
-                        val title = call.argument<String>("title") ?: "Get The Discipline"
-                        val body = call.argument<String>("body")
-                            ?: "Hatırlatıcı bildirimleri sorunsuz çalışıyor."
-                        val shown = ReminderScheduler.showNotification(this, 1999, title, body)
-                        result.success(shown)
-                    }
-
-                    "scheduleFocusNotification" -> {
-                        val delaySeconds = call.argument<Int>("delaySeconds") ?: 60
-                        val minutes = call.argument<Int>("minutes") ?: 25
-                        ReminderScheduler.scheduleFocusNotification(this, delaySeconds, minutes)
-                        result.success(true)
-                    }
-
-                    "cancelFocusNotification" -> {
-                        ReminderScheduler.cancelFocusNotification(this)
-                        result.success(true)
-                    }
-
-                    // ==================== BATTERY OPTIMIZATION ====================
-                    "isIgnoringBatteryOptimizations" -> {
-                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                            result.success(true)
-                        } else {
-                            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                            result.success(pm?.isIgnoringBatteryOptimizations(packageName) == true)
-                        }
-                    }
-
-                    "requestIgnoreBatteryOptimizations" -> {
-                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                            result.success(true)
-                            return@setMethodCallHandler
-                        }
-                        val opened = try {
-                            val intent = Intent(
-                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                Uri.parse("package:$packageName")
-                            )
-                            startActivity(intent)
                             true
                         } catch (_: Exception) {
                             try {
                                 startActivity(
-                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                )
-                                true
-                            } catch (_: Exception) {
-                                try {
-                                    startActivity(
-                                        Intent(
-                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.parse("package:$packageName")
-                                        )
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:$packageName")
                                     )
-                                    true
-                                } catch (_: Exception) {
-                                    false
-                                }
-                            }
-                        }
-                        result.success(opened)
-                    }
-
-                    // ==================== STRICT MODE ====================
-                    "getStrictModeStatus" -> {
-                        result.success(StrictModeManager.getStatusMap(this))
-                    }
-
-                    "requestDeviceAdmin" -> {
-                        if (StrictModeManager.isDeviceAdminActive(this)) {
-                            result.success(true)
-                            return@setMethodCallHandler
-                        }
-                        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-                            putExtra(
-                                DevicePolicyManager.EXTRA_DEVICE_ADMIN,
-                                StrictModeManager.adminComponent(this@MainActivity)
-                            )
-                            putExtra(
-                                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                getString(R.string.device_admin_description)
-                            )
-                        }
-                        try {
-                            pendingAdminResult?.success(false)
-                            pendingAdminResult = result
-                            @Suppress("DEPRECATION")
-                            startActivityForResult(intent, REQ_ADMIN)
-                        } catch (_: Exception) {
-                            pendingAdminResult = null
-                            result.success(false)
-                        }
-                    }
-
-                    "removeDeviceAdmin" -> {
-                        result.success(StrictModeManager.removeDeviceAdmin(this))
-                    }
-
-                    "openDeviceAdminSettings" -> {
-                        val opened = try {
-                            val intent = Intent().apply {
-                                component = ComponentName(
-                                    "com.android.settings",
-                                    "com.android.settings.DeviceAdminSettings"
                                 )
-                            }
-                            startActivity(intent)
-                            true
-                        } catch (_: Exception) {
-                            try {
-                                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
                                 true
                             } catch (_: Exception) {
                                 false
                             }
                         }
-                        result.success(opened)
                     }
-
-                    "openAccessibilitySettings" -> {
-                        try {
-                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                            result.success(true)
-                        } catch (_: Exception) {
-                            result.success(false)
-                        }
-                    }
-
-                    "openAppDetailsSettings" -> {
-                        try {
-                            val intent = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:$packageName")
-                            )
-                            startActivity(intent)
-                            result.success(true)
-                        } catch (_: Exception) {
-                            result.success(false)
-                        }
-                    }
-
-                    "enableStrictMode" -> {
-                        result.success(StrictModeManager.enableStrictMode(this))
-                    }
-
-                    "requestStrictUnlock" -> {
-                        result.success(StrictModeManager.requestUnlock(this))
-                    }
-
-                    "cancelStrictUnlock" -> {
-                        result.success(StrictModeManager.cancelUnlock(this))
-                    }
-
-                    "setStrictCooldown" -> {
-                        val minutes = call.argument<Int>("minutes") ?: 720
-                        result.success(StrictModeManager.setCooldownMinutes(this, minutes))
-                    }
-
-                    "setStrictBlockSettings" -> {
-                        val block = call.argument<Boolean>("block") ?: true
-                        result.success(StrictModeManager.setBlockSettings(this, block))
-                    }
-
-                    "addBlockedPackage" -> {
-                        val pkg = call.argument<String>("package") ?: ""
-                        result.success(StrictModeManager.addBlockedPackage(this, pkg))
-                    }
-
-                    "removeBlockedPackage" -> {
-                        val pkg = call.argument<String>("package") ?: ""
-                        result.success(StrictModeManager.removeBlockedPackage(this, pkg))
-                    }
-
-                    "getInstalledApps" -> {
-                        bgExecutor.execute {
-                            val apps = StrictModeManager.getInstalledApps(this)
-                            runOnUiThread {
-                                result.success(apps)
-                            }
-                        }
-                    }
-
-                    else -> result.notImplemented()
+                    result.success(opened)
                 }
+
+                // ==================== STRICT MODE ====================
+                "getStrictModeStatus" -> {
+                    result.success(StrictModeManager.getStatusMap(this))
+                }
+
+                "requestDeviceAdmin" -> {
+                    if (StrictModeManager.isDeviceAdminActive(this)) {
+                        result.success(true)
+                        return@setMethodCallHandler
+                    }
+                    val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                        putExtra(
+                            DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                            StrictModeManager.adminComponent(this@MainActivity)
+                        )
+                        putExtra(
+                            DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            getString(R.string.device_admin_description)
+                        )
+                    }
+                    try {
+                        pendingAdminResult?.success(false)
+                        pendingAdminResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_ADMIN)
+                    } catch (_: Exception) {
+                        pendingAdminResult = null
+                        result.success(false)
+                    }
+                }
+
+                "removeDeviceAdmin" -> {
+                    result.success(StrictModeManager.removeDeviceAdmin(this))
+                }
+
+                "openDeviceAdminSettings" -> {
+                    val opened = try {
+                        val intent = Intent().apply {
+                            component = ComponentName(
+                                "com.android.settings",
+                                "com.android.settings.DeviceAdminSettings"
+                            )
+                        }
+                        startActivity(intent)
+                        true
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }
+                    result.success(opened)
+                }
+
+                "openAccessibilitySettings" -> {
+                    try {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+
+                "openAppDetailsSettings" -> {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+
+                "enableStrictMode" -> {
+                    result.success(StrictModeManager.enableStrictMode(this))
+                }
+
+                "requestStrictUnlock" -> {
+                    result.success(StrictModeManager.requestUnlock(this))
+                }
+
+                "cancelStrictUnlock" -> {
+                    result.success(StrictModeManager.cancelUnlock(this))
+                }
+
+                "setStrictCooldown" -> {
+                    val minutes = call.argument<Int>("minutes") ?: 720
+                    result.success(StrictModeManager.setCooldownMinutes(this, minutes))
+                }
+
+                "setStrictBlockSettings" -> {
+                    val block = call.argument<Boolean>("block") ?: true
+                    result.success(StrictModeManager.setBlockSettings(this, block))
+                }
+
+                "addBlockedPackage" -> {
+                    val pkg = call.argument<String>("package") ?: ""
+                    result.success(StrictModeManager.addBlockedPackage(this, pkg))
+                }
+
+                "removeBlockedPackage" -> {
+                    val pkg = call.argument<String>("package") ?: ""
+                    result.success(StrictModeManager.removeBlockedPackage(this, pkg))
+                }
+
+                "getInstalledApps" -> {
+                    bgExecutor.execute {
+                        val apps = StrictModeManager.getInstalledApps(this)
+                        runOnUiThread {
+                            result.success(apps)
+                        }
+                    }
+                }
+
+                else -> result.notImplemented()
             }
+        }
     }
 
     private fun launchVpnService(domains: ArrayList<String>) {
@@ -363,6 +423,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        const val ACTION_OPEN_PANIC = "com.haduva.gtd.ACTION_OPEN_PANIC"
         private const val CHANNEL = "gtd/native"
         private const val REQ_VPN = 4101
         private const val REQ_NOTIF = 4102
