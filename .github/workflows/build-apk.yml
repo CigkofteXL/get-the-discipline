@@ -49,6 +49,9 @@ jobs:
       - name: Paketleri yükle
         run: flutter pub get
 
+      - name: Testleri çalıştır
+        run: flutter test
+
       - name: Sabit imza (keystore) hazırla
         id: signing
         env:
