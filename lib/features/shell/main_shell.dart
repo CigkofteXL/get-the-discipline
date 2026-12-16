@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -26,6 +27,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   bool _initialLockChecked = false;
   bool _pinLocked = false;
+  bool _pendingPanicOpen = false;
+  bool _panicOpen = false;
   String _pinInput = '';
   bool _pinError = false;
 
@@ -33,12 +36,38 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.setOpenPanicHandler(_handleExternalPanicTrigger);
+    unawaited(_checkPendingPanicLaunch());
   }
 
   @override
   void dispose() {
+    widget.controller.setOpenPanicHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _checkPendingPanicLaunch() async {
+    final pending = await widget.controller.consumePendingPanicLaunch();
+    if (pending && mounted) {
+      _handleExternalPanicTrigger();
+    }
+  }
+
+  void _handleExternalPanicTrigger() {
+    if (!mounted) return;
+    if (!widget.controller.initialized ||
+        !widget.controller.onboardingCompleted ||
+        (_pinLocked && widget.controller.hasAppPin)) {
+      _pendingPanicOpen = true;
+      return;
+    }
+    _pendingPanicOpen = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_panicOpen) {
+        _openPanicMode();
+      }
+    });
   }
 
   @override
@@ -56,6 +85,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       widget.controller.refreshStrictModeStatus();
       widget.controller.refreshVpnStatus();
       widget.controller.refreshBatteryOptimizationStatus();
+      unawaited(_checkPendingPanicLaunch());
     }
   }
 
@@ -77,6 +107,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _pinInput = '';
         _pinError = false;
       });
+      if (_pendingPanicOpen) {
+        _pendingPanicOpen = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_panicOpen) {
+            _openPanicMode();
+          }
+        });
+      }
     } else {
       HapticFeedback.heavyImpact();
       setState(() {
@@ -96,6 +134,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _openPanicMode() async {
+    if (_panicOpen) return;
+    _panicOpen = true;
     HapticFeedback.heavyImpact();
     final remaining = widget.controller.urgeCooldownRemaining;
     final minsLeft = (remaining.inSeconds / 60).ceil();
@@ -105,11 +145,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         builder: (_) => PanicScreen(
           manifesto: widget.controller.manifesto,
           reasons: widget.controller.reasons,
+          actions: widget.controller.panicActions,
           canRecordUrge: widget.controller.canRecordConqueredUrge,
           cooldownMinutesLeft: minsLeft,
         ),
       ),
     );
+    _panicOpen = false;
     if (conquered == true && mounted) {
       final recorded = widget.controller.recordConqueredUrge();
       final nextMinsLeft =
@@ -307,6 +349,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
         if (_pinLocked && widget.controller.hasAppPin) {
           return _buildPinLockScreen();
+        }
+
+        if (_pendingPanicOpen && !_panicOpen) {
+          _pendingPanicOpen = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !_panicOpen) {
+              _openPanicMode();
+            }
+          });
         }
 
         final pages = [
