@@ -22,37 +22,51 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private var methodChannel: MethodChannel? = null
+    private var pendingOpenPanic: Boolean = false
     private var pendingVpnResult: MethodChannel.Result? = null
     private var pendingVpnDomains: ArrayList<String>? = null
     private var pendingNotifResult: MethodChannel.Result? = null
     private var pendingAdminResult: MethodChannel.Result? = null
-    private var methodChannel: MethodChannel? = null
-    private var openPanicPending: Boolean = false
     private val bgExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent?.action == ACTION_OPEN_PANIC) {
-            openPanicPending = true
+        if (isPanicIntent(intent)) {
+            pendingOpenPanic = true
+            intent?.removeExtra(EXTRA_OPEN_PANIC)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == ACTION_OPEN_PANIC) {
+        if (isPanicIntent(intent)) {
+            intent.removeExtra(EXTRA_OPEN_PANIC)
             val ch = methodChannel
             if (ch != null) {
-                ch.invokeMethod("openPanic", null)
+                runOnUiThread {
+                    try {
+                        ch.invokeMethod("openPanic", null)
+                    } catch (_: Exception) {
+                        pendingOpenPanic = true
+                    }
+                }
             } else {
-                openPanicPending = true
+                pendingOpenPanic = true
             }
         }
     }
 
+    private fun isPanicIntent(intent: Intent?): Boolean {
+        if (intent == null) return false
+        return intent.action == ACTION_OPEN_PANIC ||
+            intent.getBooleanExtra(EXTRA_OPEN_PANIC, false)
+    }
+
     override fun onDestroy() {
-        bgExecutor.shutdownNow()
         methodChannel = null
+        bgExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -65,31 +79,33 @@ class MainActivity : FlutterActivity() {
 
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "consumePendingPanicLaunch" -> {
-                    val wasPending = openPanicPending
-                    openPanicPending = false
-                    result.success(wasPending)
+                "consumeInitialPanicRequest" -> {
+                    val value = pendingOpenPanic
+                    pendingOpenPanic = false
+                    result.success(value)
                 }
 
                 "requestAddPanicTile" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val sbm = getSystemService(StatusBarManager::class.java)
-                        if (sbm == null) {
-                            result.success(false)
-                            return@setMethodCallHandler
-                        }
-                        try {
-                            sbm.requestAddTileService(
-                                ComponentName(this, GtdPanicTileService::class.java),
-                                getString(R.string.panic_tile_label),
-                                Icon.createWithResource(this, R.mipmap.ic_launcher),
-                                mainExecutor
-                            ) { code ->
-                                val ok = code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
-                                    code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
-                                result.success(ok)
+                        if (sbm != null) {
+                            try {
+                                sbm.requestAddTileService(
+                                    ComponentName(this, GtdPanicTileService::class.java),
+                                    getString(R.string.panic_tile_label),
+                                    Icon.createWithResource(this, R.drawable.ic_qs_panic),
+                                    mainExecutor
+                                ) { statusCode ->
+                                    val ok = statusCode ==
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                                        statusCode ==
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                                    result.success(ok)
+                                }
+                            } catch (_: Exception) {
+                                result.success(false)
                             }
-                        } catch (_: Exception) {
+                        } else {
                             result.success(false)
                         }
                     } else {
@@ -423,8 +439,9 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        const val ACTION_OPEN_PANIC = "com.haduva.gtd.ACTION_OPEN_PANIC"
         private const val CHANNEL = "gtd/native"
+        const val ACTION_OPEN_PANIC = "com.haduva.gtd.OPEN_PANIC"
+        const val EXTRA_OPEN_PANIC = "open_panic"
         private const val REQ_VPN = 4101
         private const val REQ_NOTIF = 4102
         private const val REQ_ADMIN = 4103
