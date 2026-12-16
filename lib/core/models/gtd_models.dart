@@ -42,7 +42,6 @@ const List<DomainPack> kDomainPacks = [
       'twitter.com',
       'reddit.com',
       'facebook.com',
-      'snapchat.com',
     ],
   ),
   DomainPack(
@@ -52,7 +51,6 @@ const List<DomainPack> kDomainPacks = [
       'youtu.be',
       'twitch.tv',
       'kick.com',
-      'dailymotion.com',
     ],
   ),
   DomainPack(
@@ -61,9 +59,8 @@ const List<DomainPack> kDomainPacks = [
       'nesine.com',
       'bilyoner.com',
       'misli.com',
-      'iddaa.com',
       'tuttur.com',
-      'bet365.com',
+      'iddaa.com',
       'stake.com',
     ],
   ),
@@ -80,35 +77,36 @@ const List<DomainPack> kDomainPacks = [
   ),
 ];
 
-class RiskyHourInsight {
-  const RiskyHourInsight({
+class RiskyTimeWindow {
+  const RiskyTimeWindow({
     required this.startHour,
     required this.endHour,
     required this.count,
     required this.totalRelapses,
-    required this.recommendedReminderHour,
-    required this.recommendedReminderMinute,
   });
 
   final int startHour;
   final int endHour;
   final int count;
   final int totalRelapses;
-  final int recommendedReminderHour;
-  final int recommendedReminderMinute;
 
-  String get windowLabel {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(startHour)}:00 – ${two(endHour % 24)}:00';
-  }
-
-  String get reminderTimeLabel {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(recommendedReminderHour)}:${two(recommendedReminderMinute)}';
-  }
-
-  int get percentage =>
+  int get percent =>
       totalRelapses <= 0 ? 0 : ((count / totalRelapses) * 100).round();
+
+  String get label {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(startHour)}:00–${two(endHour)}:00';
+  }
+
+  /// Suggested reminder time: 30 minutes before the risky window starts.
+  int get suggestedReminderHour => (startHour + 23) % 24;
+  int get suggestedReminderMinute => 30;
+
+  String get suggestedReminderFormatted {
+    final h = suggestedReminderHour.toString().padLeft(2, '0');
+    final m = suggestedReminderMinute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
 }
 
 String normalizeTaskCategory(String raw) {
