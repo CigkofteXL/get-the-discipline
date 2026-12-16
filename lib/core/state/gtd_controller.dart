@@ -25,6 +25,7 @@ class GtdController extends ChangeNotifier {
   int _tickCount = 0;
   Timer? _clockTimer;
   bool _initialized = false;
+  bool _disposed = false;
 
   // Native VPN Blocker status
   bool _vpnRunning = false;
@@ -224,12 +225,14 @@ class GtdController extends ChangeNotifier {
 
   Future<void> init() async {
     _data = await _storage.load();
+    if (_disposed) return;
     final autoMarked = _autoMarkCompletedCleanDays(DateTime.now());
     _checkDayRollover();
     _syncElapsed(persistIfBest: false);
     if (autoMarked) {
       await _persist();
     }
+    if (_disposed) return;
     _initialized = true;
     notifyListeners();
 
@@ -237,6 +240,7 @@ class GtdController extends ChangeNotifier {
 
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_disposed) return;
       _tickCount += 1;
       _checkDayRollover();
       _tickStrictCountdown();
@@ -264,24 +268,29 @@ class GtdController extends ChangeNotifier {
   }
 
   Future<void> _syncNativeOnStart() async {
-    if (!_native.isSupported) return;
+    if (!_native.isSupported || _disposed) return;
     await _native.updateBlockedDomains(_data.blockedDomains);
+    if (_disposed) return;
     await _syncRemindersNative();
+    if (_disposed) return;
     await refreshVpnStatus();
+    if (_disposed) return;
     await refreshStrictModeStatus();
+    if (_disposed) return;
     await refreshBatteryOptimizationStatus();
   }
 
   Future<void> _syncRemindersNative() async {
-    if (!_native.isSupported) return;
+    if (!_native.isSupported || _disposed) return;
     await _native.syncReminders(
       _data.reminders.map((r) => r.toJson()).toList(),
     );
   }
 
   Future<void> refreshBatteryOptimizationStatus() async {
-    if (!_native.isSupported) return;
+    if (!_native.isSupported || _disposed) return;
     final ignored = await _native.isIgnoringBatteryOptimizations();
+    if (_disposed) return;
     if (ignored != _batteryOptimizationIgnored) {
       _batteryOptimizationIgnored = ignored;
       notifyListeners();
@@ -296,8 +305,9 @@ class GtdController extends ChangeNotifier {
   }
 
   Future<void> refreshVpnStatus() async {
-    if (!_native.isSupported) return;
+    if (!_native.isSupported || _disposed) return;
     final status = await _native.getVpnStatus();
+    if (_disposed) return;
     if (status.running != _vpnRunning ||
         status.blockedCount != _vpnBlockedCount) {
       _vpnRunning = status.running;
@@ -309,13 +319,14 @@ class GtdController extends ChangeNotifier {
   /// Toggles the local Android DNS-filtering VPN blocker.
   /// Returns the resulting running state.
   Future<bool> toggleVpn() async {
-    if (!_native.isSupported) return false;
+    if (!_native.isSupported || _disposed) return false;
     if (_vpnRunning) {
       if (_strictMode.enabled) {
         await refreshStrictModeStatus();
         if (_strictMode.enabled) return true;
       }
       final stopped = await _native.stopVpn();
+      if (_disposed) return false;
       if (!stopped) {
         await refreshVpnStatus();
         await refreshStrictModeStatus();
@@ -326,6 +337,7 @@ class GtdController extends ChangeNotifier {
       return false;
     }
     final started = await _native.startVpn(_data.blockedDomains);
+    if (_disposed) return false;
     if (started) {
       _vpnRunning = true;
       notifyListeners();
@@ -337,8 +349,9 @@ class GtdController extends ChangeNotifier {
 
   // ==================== STRICT MODE ====================
   Future<void> refreshStrictModeStatus() async {
-    if (!_native.isSupported) return;
+    if (!_native.isSupported || _disposed) return;
     _strictMode = await _native.getStrictModeStatus();
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -1112,7 +1125,14 @@ class GtdController extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _clockTimer?.cancel();
     _focusTimer?.cancel();
     super.dispose();
