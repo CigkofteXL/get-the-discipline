@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/addiction_switcher.dart';
@@ -17,31 +18,6 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   late DateTime _displayedMonth;
-
-  static const List<String> _months = [
-    'Ocak',
-    'Şubat',
-    'Mart',
-    'Nisan',
-    'Mayıs',
-    'Haziran',
-    'Temmuz',
-    'Ağustos',
-    'Eylül',
-    'Ekim',
-    'Kasım',
-    'Aralık',
-  ];
-
-  static const List<String> _weekdays = [
-    'Pt',
-    'Sa',
-    'Ça',
-    'Pe',
-    'Cu',
-    'Ct',
-    'Pz',
-  ];
 
   @override
   void initState() {
@@ -71,10 +47,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void _openDayStatusSheet(DateTime date) {
     final c = widget.controller;
     final current = c.statusForDate(date);
-    final label = '${date.day} ${_months[date.month - 1]} ${date.year}';
+    final months = AppL10n.months;
+    final label = '${date.day} ${months[date.month - 1]} ${date.year}';
     final headerText = c.addictions.length > 1
-        ? 'GÜN KAYDI · ${c.activeAddiction.name.toUpperCase()}'
-        : 'GÜN KAYDI';
+        ? '${AppL10n.t('GÜN KAYDI', 'DAY LOG')} · ${c.activeAddiction.localizedName.toUpperCase()}'
+        : AppL10n.t('GÜN KAYDI', 'DAY LOG');
 
     showModalBottomSheet<void>(
       context: context,
@@ -102,8 +79,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 date: date,
                 status: DayStatus.clean,
                 current: current,
-                title: 'Temiz Gün',
-                subtitle: 'Kontrol bendeydi, zincir bozulmadı.',
+                title: AppL10n.t('Temiz Gün', 'Clean Day'),
+                subtitle: AppL10n.t(
+                  'Kontrol bendeydi, zincir bozulmadı.',
+                  'Stayed in control, streak unbroken.',
+                ),
                 color: GtdColors.textPrimary,
                 icon: Icons.check_circle_outline_rounded,
               ),
@@ -113,8 +93,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 date: date,
                 status: DayStatus.tough,
                 current: current,
-                title: 'Zorlandım ama Dayandım',
-                subtitle: 'Dürtü geldi ama yenilmedim.',
+                title: AppL10n.t(
+                  'Zorlandım ama Dayandım',
+                  'Tough but Held Strong',
+                ),
+                subtitle: AppL10n.t(
+                  'Dürtü geldi ama yenilmedim.',
+                  'Urges hit, but I did not give in.',
+                ),
                 color: GtdColors.accent,
                 icon: Icons.shield_outlined,
               ),
@@ -124,8 +110,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 date: date,
                 status: DayStatus.relapse,
                 current: current,
-                title: 'Bozuldu',
-                subtitle: 'Bu günü sıfırlama olarak işaretle.',
+                title: AppL10n.t('Bozuldu', 'Relapse'),
+                subtitle: AppL10n.t(
+                  'Bu günü sıfırlama olarak işaretle.',
+                  'Mark this day as a reset.',
+                ),
                 color: GtdColors.danger,
                 icon: Icons.close_rounded,
               ),
@@ -141,13 +130,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       );
                       Navigator.of(ctx).pop();
                       if (restored && mounted) {
-                        _toast('Kayıt temizlendi. Önceki süren geri yüklendi.');
+                        _toast(
+                          AppL10n.t(
+                            'Kayıt temizlendi. Önceki süren geri yüklendi.',
+                            'Log cleared. Previous streak restored.',
+                          ),
+                        );
                       }
                     },
                     style: TextButton.styleFrom(
                       foregroundColor: GtdColors.textMuted,
                     ),
-                    child: const Text('Kaydı Temizle'),
+                    child: Text(AppL10n.t('Kaydı Temizle', 'Clear Log')),
                   ),
                 ),
               ],
@@ -175,7 +169,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final restored = widget.controller.setDayStatus(date, status);
         Navigator.of(ctx).pop();
         if (restored && mounted) {
-          _toast('Gün güncellendi. Önceki süren geri yüklendi.');
+          _toast(
+            AppL10n.t(
+              'Gün güncellendi. Önceki süren geri yüklendi.',
+              'Day updated. Previous streak restored.',
+            ),
+          );
         }
       },
       borderRadius: BorderRadius.circular(14),
@@ -225,6 +224,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final c = widget.controller;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final months = AppL10n.months;
+    final weekdays = AppL10n.weekdaysShort2;
 
     final year = _displayedMonth.year;
     final month = _displayedMonth.month;
@@ -253,23 +254,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
             children: [
               Expanded(
                 child: _CalStat(
-                  label: 'BU AY TEMİZ',
-                  value: '$cleanThisMonth gün',
+                  label: AppL10n.t('BU AY TEMİZ', 'CLEAN THIS MONTH'),
+                  value: AppL10n.t('$cleanThisMonth gün', '${cleanThisMonth}d'),
                 ),
               ),
               Container(width: 1, height: 28, color: GtdColors.borderSubtle),
               Expanded(
                 child: _CalStat(
-                  label: 'TUTARLILIK',
-                  value: '%$consistency',
+                  label: AppL10n.t('TUTARLILIK', 'CONSISTENCY'),
+                  value: AppL10n.isEnglish ? '$consistency%' : '%$consistency',
                   accent: true,
                 ),
               ),
               Container(width: 1, height: 28, color: GtdColors.borderSubtle),
               Expanded(
                 child: _CalStat(
-                  label: 'TOPLAM KAYIT',
-                  value: '${c.totalLoggedCleanDays()}g',
+                  label: AppL10n.t('TOPLAM KAYIT', 'TOTAL LOGGED'),
+                  value: '${c.totalLoggedCleanDays()}${AppL10n.dayUnitShort()}',
                 ),
               ),
             ],
@@ -294,7 +295,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     visualDensity: VisualDensity.compact,
                   ),
                   Text(
-                    '${_months[month - 1]} $year',
+                    '${months[month - 1]} $year',
                     style: GtdText.display(size: 17, letterSpacing: -0.2),
                   ),
                   IconButton(
@@ -309,7 +310,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
               const SizedBox(height: 12),
               Row(
-                children: _weekdays.map((day) {
+                children: weekdays.map((day) {
                   return Expanded(
                     child: Center(
                       child: Text(
@@ -427,11 +428,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _legendItem('Temiz', GtdColors.accent),
+                  _legendItem(AppL10n.t('Temiz', 'Clean'), GtdColors.accent),
                   const SizedBox(width: 16),
-                  _legendItem('Zorlandım', GtdColors.textPrimary),
+                  _legendItem(
+                    AppL10n.t('Zorlandım', 'Tough'),
+                    GtdColors.textPrimary,
+                  ),
                   const SizedBox(width: 16),
-                  _legendItem('Bozdum', GtdColors.danger),
+                  _legendItem(AppL10n.t('Bozdum', 'Relapse'), GtdColors.danger),
                 ],
               ),
             ],
@@ -445,7 +449,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'SON 28 GÜN ZİNCİRİ'),
+              GtdSectionHeader(
+                title: AppL10n.t('SON 28 GÜN ZİNCİRİ', 'LAST 28-DAY CHAIN'),
+              ),
               const SizedBox(height: 14),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -490,9 +496,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 },
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Herhangi bir güne dokunarak durumunu güncelleyebilirsin.',
-                style: TextStyle(fontSize: 11.5, color: GtdColors.textMuted),
+              Text(
+                AppL10n.t(
+                  'Herhangi bir güne dokunarak durumunu güncelleyebilirsin.',
+                  'Tap any day to update its status.',
+                ),
+                style: const TextStyle(fontSize: 11.5, color: GtdColors.textMuted),
               ),
             ],
           ),
