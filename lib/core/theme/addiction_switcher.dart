@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../models/gtd_models.dart';
 import '../state/gtd_controller.dart';
 import 'app_theme.dart';
 
@@ -15,6 +14,7 @@ class AddictionSwitcherBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = controller.l10n;
     final addictions = controller.addictions;
     final activeId = controller.activeAddictionId;
     if (addictions.isEmpty) return const SizedBox.shrink();
@@ -27,7 +27,7 @@ class AddictionSwitcherBar extends StatelessWidget {
           child: Row(
             children: addictions.map((tracker) {
               final selected = tracker.id == activeId;
-              final compact = formatDurationCompact(
+              final compact = l.formatDuration(
                 controller.elapsedFor(tracker).inSeconds,
               );
               return Padding(
@@ -70,7 +70,7 @@ class AddictionSwitcherBar extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          tracker.localizedName,
+                          l.addictionLabel(tracker.name),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
