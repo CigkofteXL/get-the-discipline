@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -85,13 +86,16 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'SIFIRLAMA KAYDI · ${active.name.toUpperCase()}',
+                      '${AppL10n.t('SIFIRLAMA KAYDI', 'RESET LOG')} · ${active.localizedName.toUpperCase()}',
                       style: GtdText.label(color: GtdColors.danger),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Suçluluk döngüsüne girme. Tetikleyiciyi seç, notunu al ve yeniden başla.',
-                      style: TextStyle(
+                    Text(
+                      AppL10n.t(
+                        'Suçluluk döngüsüne girme. Tetikleyiciyi seç, notunu al ve yeniden başla.',
+                        'Do not spiral into guilt. Pick the trigger, note your lesson, and restart.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 13,
                         color: GtdColors.textSecondary,
                         height: 1.45,
@@ -123,7 +127,7 @@ class DashboardScreen extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              trigger,
+                              AppL10n.translateTrigger(trigger),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -140,7 +144,10 @@ class DashboardScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('DÜRTÜ ŞİDDETİ', style: GtdText.label(size: 10)),
+                        Text(
+                          AppL10n.t('DÜRTÜ ŞİDDETİ', 'URGE INTENSITY'),
+                          style: GtdText.label(size: 10),
+                        ),
                         Text(
                           '$intensity / 5',
                           style: GtdText.mono(
@@ -164,7 +171,10 @@ class DashboardScreen extends StatelessWidget {
                       onChanged: (v) => note = v,
                       style: const TextStyle(color: GtdColors.textPrimary),
                       decoration: gtdInputDecoration(
-                        'Bir dahaki sefere neyi farklı yapacaksın?',
+                        AppL10n.t(
+                          'Bir dahaki sefere neyi farklı yapacaksın?',
+                          'What will you do differently next time?',
+                        ),
                         focusColor: GtdColors.danger,
                       ),
                     ),
@@ -182,7 +192,7 @@ class DashboardScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text('Vazgeç'),
+                            child: Text(AppL10n.t('Vazgeç', 'Cancel')),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -197,7 +207,10 @@ class DashboardScreen extends StatelessWidget {
                               Navigator.of(ctx).pop();
                               _toast(
                                 context,
-                                '${active.name} sıfırlandı. Yeni seri şimdi başladı.',
+                                AppL10n.t(
+                                  '${active.localizedName} sıfırlandı. Yeni seri şimdi başladı.',
+                                  '${active.localizedName} reset. Your new streak starts now.',
+                                ),
                               );
                             },
                             style: ElevatedButton.styleFrom(
@@ -209,9 +222,10 @@ class DashboardScreen extends StatelessWidget {
                               ),
                               elevation: 0,
                             ),
-                            child: const Text(
-                              'Kaydet ve Sıfırla',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                            child: Text(
+                              AppL10n.t('Kaydet ve Sıfırla', 'Save & Reset'),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
                         ),
@@ -228,7 +242,7 @@ class DashboardScreen extends StatelessWidget {
   }
 
   void _openReasonNoteSheet(BuildContext context) {
-    String draft = controller.manifesto;
+    String draft = controller.localizedManifesto;
 
     showModalBottomSheet<void>(
       context: context,
@@ -251,24 +265,32 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'NEDEN BAŞLADIM?',
+                AppL10n.t('NEDEN BAŞLADIM?', 'WHY I STARTED'),
                 style: GtdText.label(color: GtdColors.accent),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Kriz anında ekranı açtığında karşına çıkacak ana notun.',
-                style: TextStyle(fontSize: 12, color: GtdColors.textSecondary),
+              Text(
+                AppL10n.t(
+                  'Kriz anında ekranı açtığında karşına çıkacak ana notun.',
+                  'Your core reminder shown when you open the app during urges.',
+                ),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: GtdColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
-                initialValue: controller.manifesto,
+                initialValue: controller.localizedManifesto,
                 maxLines: 4,
                 onChanged: (v) => draft = v,
                 style: const TextStyle(
                   color: GtdColors.textPrimary,
                   height: 1.5,
                 ),
-                decoration: gtdInputDecoration('Neden başladın?'),
+                decoration: gtdInputDecoration(
+                  AppL10n.t('Neden başladın?', 'Why did you start?'),
+                ),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -277,7 +299,10 @@ class DashboardScreen extends StatelessWidget {
                   onPressed: () {
                     controller.updateManifesto(draft);
                     Navigator.of(ctx).pop();
-                    _toast(context, 'Not güncellendi.');
+                    _toast(
+                      context,
+                      AppL10n.t('Not güncellendi.', 'Note updated.'),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: GtdColors.textPrimary,
@@ -288,9 +313,9 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     elevation: 0,
                   ),
-                  child: const Text(
-                    'KAYDET',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  child: Text(
+                    AppL10n.t('KAYDET', 'SAVE'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -308,7 +333,7 @@ class DashboardScreen extends StatelessWidget {
     final minutes = d.inMinutes % 60;
     final seconds = d.inSeconds % 60;
     if (days > 0) {
-      return '${days}g ${two(hours)}:${two(minutes)}:${two(seconds)}';
+      return '$days${AppL10n.dayUnitShort()} ${two(hours)}:${two(minutes)}:${two(seconds)}';
     }
     return '${two(hours)}:${two(minutes)}:${two(seconds)}';
   }
@@ -336,6 +361,7 @@ class DashboardScreen extends StatelessWidget {
     final nextM = controller.nextMilestone;
     final todayStatus = controller.todayStatus;
     final weeklyScore = controller.weeklyDisciplineScore;
+    final pct = (controller.nextMilestoneProgress * 100).round();
 
     final hasActiveSavings =
         active.dailyMoneyCost > 0 || active.dailyMinutesSpent > 0;
@@ -357,7 +383,7 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
               child: Text(
-                '${active.name.toUpperCase()} · ${controller.currentRank.title}',
+                '${active.localizedName.toUpperCase()} · ${controller.currentRank.localizedTitle}',
                 style: GtdText.label(
                   size: 10,
                   color: GtdColors.accent,
@@ -372,14 +398,17 @@ class DashboardScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('TEMİZ SÜRE', style: GtdText.label(size: 10)),
+                  Text(
+                    AppL10n.t('TEMİZ SÜRE', 'CLEAN STREAK'),
+                    style: GtdText.label(size: 10),
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     '$days',
                     style: GtdText.display(size: 68, letterSpacing: -2.5),
                   ),
                   Text(
-                    'GÜN',
+                    AppL10n.t('GÜN', days == 1 ? 'DAY' : 'DAYS'),
                     style: GtdText.label(
                       size: 11,
                       color: GtdColors.textSecondary,
@@ -400,7 +429,9 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Sonraki hedef · ${nextM.title} (${nextM.days}g) · %${(controller.nextMilestoneProgress * 100).round()}',
+              AppL10n.isEnglish
+                  ? 'Next milestone · ${nextM.localizedTitle} (${nextM.days}d) · $pct%'
+                  : 'Sonraki hedef · ${nextM.localizedTitle} (${nextM.days}g) · %$pct',
               style: const TextStyle(
                 fontSize: 12,
                 color: GtdColors.textMuted,
@@ -420,9 +451,9 @@ class DashboardScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      'Süreyi Sıfırla',
-                      style: TextStyle(
+                    child: Text(
+                      AppL10n.t('Süreyi Sıfırla', 'Reset Streak'),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -436,14 +467,23 @@ class DashboardScreen extends StatelessWidget {
                       if (!canRecordUrge) {
                         _toast(
                           context,
-                          'Bekleme süresi aktif. $cdMinsLeft dk sonra tekrar kaydedebilirsin.',
+                          AppL10n.t(
+                            'Bekleme süresi aktif. $cdMinsLeft dk sonra tekrar kaydedebilirsin.',
+                            'Cooldown active. You can log again in $cdMinsLeft min.',
+                          ),
                         );
                         return;
                       }
                       HapticFeedback.mediumImpact();
                       final recorded = controller.recordConqueredUrge();
                       if (recorded) {
-                        _toast(context, 'Dürtü yenildi. (+25 XP)');
+                        _toast(
+                          context,
+                          AppL10n.t(
+                            'Dürtü yenildi. (+25 XP)',
+                            'Urge conquered. (+25 XP)',
+                          ),
+                        );
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -461,8 +501,8 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     child: Text(
                       canRecordUrge
-                          ? 'Dürtüyü Yendim'
-                          : 'Bekle (${two(cdMin)}:${two(cdSec)})',
+                          ? AppL10n.t('Dürtüyü Yendim', 'Beat an Urge')
+                          : '${AppL10n.t('Bekle', 'Wait')} (${two(cdMin)}:${two(cdSec)})',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -483,7 +523,8 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'SAYAÇLARIM (${addictions.length})',
+                title:
+                    '${AppL10n.t('SAYAÇLARIM', 'MY COUNTERS')} (${addictions.length})',
                 trailing: InkWell(
                   onTap: () => _openAddictionSheet(context),
                   borderRadius: BorderRadius.circular(9),
@@ -499,9 +540,9 @@ class DashboardScreen extends StatelessWidget {
                         color: GtdColors.accent.withValues(alpha: 0.5),
                       ),
                     ),
-                    child: const Text(
-                      '+ Ekle',
-                      style: TextStyle(
+                    child: Text(
+                      AppL10n.t('+ Ekle', '+ Add'),
+                      style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: GtdColors.accent,
@@ -565,7 +606,7 @@ class DashboardScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  tracker.name,
+                                  tracker.localizedName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -577,7 +618,10 @@ class DashboardScreen extends StatelessWidget {
                                 if (savingsParts.isNotEmpty) ...[
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${savingsParts.join(' · ')} tasarruf',
+                                    AppL10n.t(
+                                      '${savingsParts.join(' · ')} tasarruf',
+                                      '${savingsParts.join(' · ')} saved',
+                                    ),
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: GtdColors.textMuted,
@@ -638,7 +682,7 @@ class DashboardScreen extends StatelessWidget {
                   onTap: onOpenProtocolTab,
                   borderRadius: BorderRadius.circular(10),
                   child: _StripStat(
-                    label: 'HAFTALIK SKOR',
+                    label: AppL10n.t('HAFTALIK SKOR', 'WEEKLY SCORE'),
                     value: '${weeklyScore.totalScore}/100',
                     accent: true,
                   ),
@@ -647,15 +691,18 @@ class DashboardScreen extends StatelessWidget {
               Container(width: 1, height: 28, color: GtdColors.borderSubtle),
               Expanded(
                 child: _StripStat(
-                  label: 'EN İYİ SERİ',
+                  label: AppL10n.t('EN İYİ SERİ', 'BEST STREAK'),
                   value: controller.formattedBestStreak,
                 ),
               ),
               Container(width: 1, height: 28, color: GtdColors.borderSubtle),
               Expanded(
                 child: _StripStat(
-                  label: 'BUGÜN ODAK',
-                  value: '${controller.focusMinutesToday} dk',
+                  label: AppL10n.t('BUGÜN ODAK', 'FOCUS TODAY'),
+                  value: AppL10n.t(
+                    '${controller.focusMinutesToday} dk',
+                    '${controller.focusMinutesToday}m',
+                  ),
                 ),
               ),
             ],
@@ -670,13 +717,13 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'TOPLAM TASARRUF',
+                title: AppL10n.t('TOPLAM TASARRUF', 'TOTAL SAVINGS'),
                 trailing: InkWell(
                   onTap: () => _openAddictionSheet(context, existing: active),
                   child: Text(
                     controller.hasAnySavingsConfig
-                        ? 'Düzenle'
-                        : 'Maliyet ekle →',
+                        ? AppL10n.t('Düzenle', 'Edit')
+                        : AppL10n.t('Maliyet ekle →', 'Add cost →'),
                     style: const TextStyle(
                       fontSize: 12,
                       color: GtdColors.accent,
@@ -690,7 +737,7 @@ class DashboardScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _StripStat(
-                      label: 'PARA TASARRUFU',
+                      label: AppL10n.t('PARA TASARRUFU', 'MONEY SAVED'),
                       value: formatMoneyTl(controller.totalSavedMoney),
                       accent: true,
                     ),
@@ -698,7 +745,7 @@ class DashboardScreen extends StatelessWidget {
                   Container(width: 1, height: 28, color: GtdColors.borderSubtle),
                   Expanded(
                     child: _StripStat(
-                      label: 'ZAMAN TASARRUFU',
+                      label: AppL10n.t('ZAMAN TASARRUFU', 'TIME SAVED'),
                       value: formatMinutesCompact(controller.totalSavedMinutes),
                     ),
                   ),
@@ -707,7 +754,7 @@ class DashboardScreen extends StatelessWidget {
               if (addictions.length > 1 && hasActiveSavings) ...[
                 const SizedBox(height: 12),
                 Text(
-                  '${active.name}: ${formatMoneyTl(controller.savedMoneyFor(active))} · ${formatMinutesCompact(controller.savedMinutesFor(active))}',
+                  '${active.localizedName}: ${formatMoneyTl(controller.savedMoneyFor(active))} · ${formatMinutesCompact(controller.savedMinutesFor(active))}',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: GtdColors.textMuted,
@@ -715,9 +762,12 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ] else if (!controller.hasAnySavingsConfig) ...[
                 const SizedBox(height: 10),
-                const Text(
-                  'Her sayaç için günlük harcanan TL veya dakikayı girerek biriken tasarrufunu canlı gör.',
-                  style: TextStyle(
+                Text(
+                  AppL10n.t(
+                    'Her sayaç için günlük harcanan TL veya dakikayı girerek biriken tasarrufunu canlı gör.',
+                    'Enter daily money or minutes spent on each counter to watch your savings grow live.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 11.5,
                     color: GtdColors.textMuted,
                     height: 1.4,
@@ -737,13 +787,13 @@ class DashboardScreen extends StatelessWidget {
             children: [
               GtdSectionHeader(
                 title: addictions.length > 1
-                    ? 'GÜNLÜK KONTROL · ${active.name.toUpperCase()}'
-                    : 'GÜNLÜK KONTROL',
+                    ? '${AppL10n.t('GÜNLÜK KONTROL', 'DAILY CHECK-IN')} · ${active.localizedName.toUpperCase()}'
+                    : AppL10n.t('GÜNLÜK KONTROL', 'DAILY CHECK-IN'),
                 trailing: InkWell(
                   onTap: onOpenCalendarTab,
-                  child: const Text(
-                    'Takvim →',
-                    style: TextStyle(
+                  child: Text(
+                    AppL10n.t('Takvim →', 'Calendar →'),
+                    style: const TextStyle(
                       fontSize: 12,
                       color: GtdColors.textSecondary,
                     ),
@@ -755,7 +805,7 @@ class DashboardScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _CheckInChip(
-                      label: 'Temiz',
+                      label: AppL10n.t('Temiz', 'Clean'),
                       selected: todayStatus == DayStatus.clean,
                       activeColor: GtdColors.textPrimary,
                       onTap: () {
@@ -767,8 +817,14 @@ class DashboardScreen extends StatelessWidget {
                         _toast(
                           context,
                           restored
-                              ? 'Bugün temiz olarak işlendi. Önceki süren geri yüklendi.'
-                              : 'Bugün temiz olarak işlendi.',
+                              ? AppL10n.t(
+                                  'Bugün temiz olarak işlendi. Önceki süren geri yüklendi.',
+                                  'Logged as clean. Previous streak restored.',
+                                )
+                              : AppL10n.t(
+                                  'Bugün temiz olarak işlendi.',
+                                  'Today logged as clean.',
+                                ),
                         );
                       },
                     ),
@@ -776,7 +832,7 @@ class DashboardScreen extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _CheckInChip(
-                      label: 'Zorlandım',
+                      label: AppL10n.t('Zorlandım', 'Tough'),
                       selected: todayStatus == DayStatus.tough,
                       activeColor: GtdColors.accent,
                       onTap: () {
@@ -788,8 +844,14 @@ class DashboardScreen extends StatelessWidget {
                         _toast(
                           context,
                           restored
-                              ? 'Zorlandın ama ayakta kaldın. Önceki süren geri yüklendi.'
-                              : 'Zorlandın ama ayakta kaldın.',
+                              ? AppL10n.t(
+                                  'Zorlandın ama ayakta kaldın. Önceki süren geri yüklendi.',
+                                  'Tough day, still standing. Previous streak restored.',
+                                )
+                              : AppL10n.t(
+                                  'Zorlandın ama ayakta kaldın.',
+                                  'Tough day, still standing.',
+                                ),
                         );
                       },
                     ),
@@ -797,7 +859,7 @@ class DashboardScreen extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _CheckInChip(
-                      label: 'Bozdum',
+                      label: AppL10n.t('Bozdum', 'Relapse'),
                       selected: todayStatus == DayStatus.relapse,
                       activeColor: GtdColors.danger,
                       onTap: () => _openRelapseSheet(context),
@@ -816,7 +878,7 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'GÜNLÜK GÖREVLER',
+                title: AppL10n.t('GÜNLÜK GÖREVLER', 'DAILY TASKS'),
                 trailing: Text(
                   '$completed / ${tasks.length}',
                   style: GtdText.mono(
@@ -876,7 +938,7 @@ class DashboardScreen extends StatelessWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            t.title,
+                            t.localizedTitle,
                             style: TextStyle(
                               fontSize: 13.5,
                               color: t.isDone
@@ -909,7 +971,7 @@ class DashboardScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 2),
                                 Text(
-                                  '${streak}g',
+                                  '$streak${AppL10n.dayUnitShort()}',
                                   style: GtdText.mono(
                                     size: 10.5,
                                     weight: FontWeight.w700,
@@ -934,9 +996,9 @@ class DashboardScreen extends StatelessWidget {
                     foregroundColor: GtdColors.textSecondary,
                     padding: EdgeInsets.zero,
                   ),
-                  child: const Text(
-                    'Skor & ısı haritası →',
-                    style: TextStyle(fontSize: 12),
+                  child: Text(
+                    AppL10n.t('Skor & ısı haritası →', 'Score & heatmap →'),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ),
@@ -951,12 +1013,12 @@ class DashboardScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'NEDEN BAŞLADIM?',
+                title: AppL10n.t('NEDEN BAŞLADIM?', 'WHY I STARTED'),
                 trailing: InkWell(
                   onTap: () => _openReasonNoteSheet(context),
-                  child: const Text(
-                    'Düzenle',
-                    style: TextStyle(
+                  child: Text(
+                    AppL10n.t('Düzenle', 'Edit'),
+                    style: const TextStyle(
                       fontSize: 12,
                       color: GtdColors.textSecondary,
                     ),
@@ -965,7 +1027,7 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _DiscreetNoteBox(
-                text: controller.manifesto,
+                text: controller.localizedManifesto,
                 discreet: controller.discreetMode,
               ),
             ],
@@ -1019,18 +1081,21 @@ class _DiscreetNoteBoxState extends State<_DiscreetNoteBox> {
           ),
         ),
         child: hidden
-            ? const Row(
+            ? Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.visibility_off_outlined,
                     size: 15,
                     color: GtdColors.textMuted,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Gizli görünüm açık · Görmek için dokun',
-                      style: TextStyle(
+                      AppL10n.t(
+                        'Gizli görünüm açık · Görmek için dokun',
+                        'Discreet mode on · Tap to reveal',
+                      ),
+                      style: const TextStyle(
                         fontSize: 13,
                         color: GtdColors.textMuted,
                       ),
@@ -1080,7 +1145,7 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _nameController = TextEditingController(text: e?.name ?? '');
+    _nameController = TextEditingController(text: e?.localizedName ?? '');
     _moneyController = TextEditingController(
       text: e != null && e.dailyMoneyCost > 0
           ? (e.dailyMoneyCost == e.dailyMoneyCost.roundToDouble()
@@ -1171,7 +1236,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
   void _save() {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      widget.onMessage('Sayaç adı boş olamaz.');
+      widget.onMessage(
+        AppL10n.t('Sayaç adı boş olamaz.', 'Counter name cannot be empty.'),
+      );
       return;
     }
     final rawMoney = _moneyController.text.trim().replaceAll(',', '.');
@@ -1187,7 +1254,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
         dailyMinutesSpent: minutes,
       );
       Navigator.of(context).pop();
-      widget.onMessage('"$name" güncellendi.');
+      widget.onMessage(
+        AppL10n.t('"$name" güncellendi.', '"$name" updated.'),
+      );
     } else {
       widget.controller.addAddiction(
         name: name,
@@ -1196,7 +1265,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
         dailyMinutesSpent: minutes,
       );
       Navigator.of(context).pop();
-      widget.onMessage('"$name" sayacı eklendi.');
+      widget.onMessage(
+        AppL10n.t('"$name" sayacı eklendi.', '"$name" counter added.'),
+      );
     }
   }
 
@@ -1213,11 +1284,14 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
             side: const BorderSide(color: GtdColors.borderStrong),
           ),
           title: Text(
-            'SAYACI SİL',
+            AppL10n.t('SAYACI SİL', 'DELETE COUNTER'),
             style: GtdText.label(color: GtdColors.danger),
           ),
           content: Text(
-            '"${target.name}" sayacı ve bu sayaca ait geçmiş kayıtlar silinsin mi?',
+            AppL10n.t(
+              '"${target.localizedName}" sayacı ve bu sayaca ait geçmiş kayıtlar silinsin mi?',
+              'Delete "${target.localizedName}" and all history for this counter?',
+            ),
             style: const TextStyle(
               fontSize: 13.5,
               color: GtdColors.textSecondary,
@@ -1230,7 +1304,7 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.textSecondary,
               ),
-              child: const Text('Vazgeç'),
+              child: Text(AppL10n.t('Vazgeç', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -1242,9 +1316,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                'Sil',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppL10n.t('Sil', 'Delete'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -1255,7 +1329,12 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
     if (confirmed == true && mounted) {
       widget.controller.deleteAddiction(target.id);
       Navigator.of(context).pop();
-      widget.onMessage('"${target.name}" silindi.');
+      widget.onMessage(
+        AppL10n.t(
+          '"${target.localizedName}" silindi.',
+          '"${target.localizedName}" deleted.',
+        ),
+      );
     }
   }
 
@@ -1287,7 +1366,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
             ),
             const SizedBox(height: 18),
             Text(
-              _isEdit ? 'SAYACI DÜZENLE' : 'YENİ SAYAÇ EKLE',
+              _isEdit
+                  ? AppL10n.t('SAYACI DÜZENLE', 'EDIT COUNTER')
+                  : AppL10n.t('YENİ SAYAÇ EKLE', 'ADD NEW COUNTER'),
               style: GtdText.label(color: GtdColors.accent),
             ),
             const SizedBox(height: 14),
@@ -1295,7 +1376,12 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
               controller: _nameController,
               maxLength: 28,
               style: const TextStyle(color: GtdColors.textPrimary),
-              decoration: gtdInputDecoration('Örn: Sigara, Kumar, Sosyal Medya'),
+              decoration: gtdInputDecoration(
+                AppL10n.t(
+                  'Örn: Sigara, Kumar, Sosyal Medya',
+                  'e.g. Smoking, Gambling, Social Media',
+                ),
+              ),
             ),
             if (!_isEdit) ...[
               const SizedBox(height: 4),
@@ -1303,10 +1389,11 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                 spacing: 6,
                 runSpacing: 6,
                 children: kAddictionPresets.map((preset) {
+                  final display = AppL10n.translateAddictionPreset(preset);
                   return GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();
-                      _nameController.text = preset;
+                      _nameController.text = display;
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -1319,7 +1406,7 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                         border: Border.all(color: GtdColors.borderSubtle),
                       ),
                       child: Text(
-                        preset,
+                        display,
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: GtdColors.textSecondary,
@@ -1357,9 +1444,12 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Başlangıç Tarihi ve Saati',
-                            style: TextStyle(
+                          Text(
+                            AppL10n.t(
+                              'Başlangıç Tarihi ve Saati',
+                              'Start Date & Time',
+                            ),
+                            style: const TextStyle(
                               fontSize: 11.5,
                               color: GtdColors.textMuted,
                             ),
@@ -1392,7 +1482,7 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'GÜNLÜK MALİYET (TL)',
+                        AppL10n.t('GÜNLÜK MALİYET (TL)', 'DAILY COST (\$)'),
                         style: GtdText.label(size: 9.5, letterSpacing: 1.2),
                       ),
                       const SizedBox(height: 6),
@@ -1405,7 +1495,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                         ],
                         style: const TextStyle(color: GtdColors.textPrimary),
-                        decoration: gtdInputDecoration('Opsiyonel (örn. 80)'),
+                        decoration: gtdInputDecoration(
+                          AppL10n.t('Opsiyonel (örn. 80)', 'Optional (e.g. 10)'),
+                        ),
                       ),
                     ],
                   ),
@@ -1416,7 +1508,7 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'GÜNLÜK SÜRE (DK)',
+                        AppL10n.t('GÜNLÜK SÜRE (DK)', 'DAILY TIME (MIN)'),
                         style: GtdText.label(size: 9.5, letterSpacing: 1.2),
                       ),
                       const SizedBox(height: 6),
@@ -1427,7 +1519,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         style: const TextStyle(color: GtdColors.textPrimary),
-                        decoration: gtdInputDecoration('Opsiyonel (örn. 60)'),
+                        decoration: gtdInputDecoration(
+                          AppL10n.t('Opsiyonel (örn. 60)', 'Optional (e.g. 60)'),
+                        ),
                       ),
                     ],
                   ),
@@ -1449,7 +1543,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                   elevation: 0,
                 ),
                 child: Text(
-                  _isEdit ? 'DEĞİŞİKLİKLERİ KAYDET' : 'SAYACI EKLE',
+                  _isEdit
+                      ? AppL10n.t('DEĞİŞİKLİKLERİ KAYDET', 'SAVE CHANGES')
+                      : AppL10n.t('SAYACI EKLE', 'ADD COUNTER'),
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1463,7 +1559,9 @@ class _AddictionEditorSheetState extends State<_AddictionEditorSheet> {
                   style: TextButton.styleFrom(
                     foregroundColor: GtdColors.danger,
                   ),
-                  child: const Text('Bu Sayacı Sil'),
+                  child: Text(
+                    AppL10n.t('Bu Sayacı Sil', 'Delete This Counter'),
+                  ),
                 ),
               ),
             ],
