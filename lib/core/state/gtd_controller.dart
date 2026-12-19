@@ -50,7 +50,22 @@ class GtdController extends ChangeNotifier {
   bool get vpnRunning => _vpnRunning;
   int get vpnBlockedCount => _vpnBlockedCount;
   StrictModeStatus get strictMode => _strictMode;
-  bool get isStrictModeLocked => _strictMode.enabled;
+  List<StrictSchedule> get strictSchedules =>
+      List.unmodifiable(_data.strictSchedules);
+
+  StrictSchedule? get activeStrictSchedule {
+    for (final s in _data.strictSchedules) {
+      if (s.isActiveAt(_now)) return s;
+    }
+    return null;
+  }
+
+  bool get isScheduledStrictActive =>
+      _strictMode.scheduleActive || activeStrictSchedule != null;
+
+  bool get isStrictModeLocked =>
+      _strictMode.enabled || isScheduledStrictActive;
+
   bool get batteryOptimizationIgnored => _batteryOptimizationIgnored;
   List<ReminderConfig> get reminders => List.unmodifiable(_data.reminders);
   List<String> get panicActions => List.unmodifiable(_data.panicActions);
@@ -429,7 +444,8 @@ class GtdController extends ChangeNotifier {
       if (_vpnRunning && _tickCount % 5 == 0) {
         unawaited(refreshVpnStatus());
       }
-      if (_strictMode.enabled && _tickCount % 5 == 0) {
+      if ((_strictMode.enabled || _data.strictSchedules.any((s) => s.enabled)) &&
+          _tickCount % 10 == 0) {
         unawaited(refreshStrictModeStatus());
       }
     });
@@ -454,6 +470,8 @@ class GtdController extends ChangeNotifier {
     if (_disposed) return;
     await _syncRemindersNative();
     if (_disposed) return;
+    await _syncStrictSchedulesNative();
+    if (_disposed) return;
     await refreshVpnStatus();
     if (_disposed) return;
     await refreshStrictModeStatus();
@@ -465,6 +483,13 @@ class GtdController extends ChangeNotifier {
     if (!_native.isSupported || _disposed) return;
     await _native.syncReminders(
       _data.reminders.map((r) => r.toJson()).toList(),
+    );
+  }
+
+  Future<bool> _syncStrictSchedulesNative() async {
+    if (!_native.isSupported || _disposed) return true;
+    return _native.syncStrictSchedules(
+      _data.strictSchedules.map((s) => s.toJson()).toList(),
     );
   }
 
@@ -502,9 +527,9 @@ class GtdController extends ChangeNotifier {
   Future<bool> toggleVpn() async {
     if (!_native.isSupported) return false;
     if (_vpnRunning) {
-      if (_strictMode.enabled) {
+      if (isStrictModeLocked) {
         await refreshStrictModeStatus();
-        if (_strictMode.enabled) return true;
+        if (isStrictModeLocked) return true;
       }
       final stopped = await _native.stopVpn();
       if (!stopped) {
@@ -532,6 +557,100 @@ class GtdController extends ChangeNotifier {
     _strictMode = await _native.getStrictModeStatus();
     if (_disposed) return;
     notifyListeners();
+  }
+
+  Future<bool> addStrictSchedule({
+    required String label,
+    required int startHour,
+    required int startMinute,
+    required int endHour,
+    required int endMinute,
+    required List<int> days,
+  }) async {
+    final cleanLabel = label.trim();
+    if (cleanLabel.isEmpty) return false;
+    final schedule = StrictSchedule(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      label: cleanLabel,
+      startHour: startHour.clamp(0, 23),
+      startMinute: startMinute.clamp(0, 59),
+      endHour: endHour.clamp(0, 23),
+      endMinute: endMinute.clamp(0, 59),
+      days: days,
+      enabled: true,
+    );
+    _data.strictSchedules.add(schedule);
+    _now = DateTime.now();
+    await _persist();
+    await _syncStrictSchedulesNative();
+    await refreshStrictModeStatus();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> addPresetStrictSchedule(StrictSchedulePreset preset) async {
+    final exists = _data.strictSchedules.any(
+      (s) =>
+          s.label.toLowerCase() == preset.label.toLowerCase() &&
+          s.startHour == preset.startHour &&
+          s.startMinute == preset.startMinute &&
+          s.endHour == preset.endHour &&
+          s.endMinute == preset.endMinute,
+    );
+    if (exists) return false;
+    return addStrictSchedule(
+      label: preset.label,
+      startHour: preset.startHour,
+      startMinute: preset.startMinute,
+      endHour: preset.endHour,
+      endMinute: preset.endMinute,
+      days: preset.days,
+    );
+  }
+
+  Future<bool> toggleStrictSchedule(String id, bool enabled) async {
+    final idx = _data.strictSchedules.indexWhere((s) => s.id == id);
+    if (idx == -1) return false;
+    final schedule = _data.strictSchedules[idx];
+    _now = DateTime.now();
+
+    // Prevent turning off an active schedule or any schedule while manual strict mode is locked
+    if (!enabled && (schedule.isActiveAt(_now) || _strictMode.manualEnabled)) {
+      return false;
+    }
+
+    schedule.enabled = enabled;
+    final synced = await _syncStrictSchedulesNative();
+    if (!synced) {
+      schedule.enabled = !enabled;
+      return false;
+    }
+    await _persist();
+    await refreshStrictModeStatus();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> deleteStrictSchedule(String id) async {
+    final idx = _data.strictSchedules.indexWhere((s) => s.id == id);
+    if (idx == -1) return false;
+    final schedule = _data.strictSchedules[idx];
+    _now = DateTime.now();
+
+    if (schedule.isActiveAt(_now) || _strictMode.manualEnabled) {
+      return false;
+    }
+
+    _data.strictSchedules.removeAt(idx);
+    final synced = await _syncStrictSchedulesNative();
+    if (!synced) {
+      _data.strictSchedules.insert(idx, schedule);
+      return false;
+    }
+    await _persist();
+    await refreshStrictModeStatus();
+    notifyListeners();
+    return true;
   }
 
   Future<bool> requestDeviceAdmin() async {
@@ -675,6 +794,7 @@ class GtdController extends ChangeNotifier {
       if (_disposed) return true;
       await _native.updateBlockedDomains(_data.blockedDomains);
       await _syncRemindersNative();
+      await _syncStrictSchedulesNative();
       notifyListeners();
       return true;
     } catch (_) {
@@ -1262,7 +1382,7 @@ class GtdController extends ChangeNotifier {
   }
 
   bool removeBlockedDomain(String domain) {
-    if (_strictMode.enabled) return false;
+    if (isStrictModeLocked) return false;
     final removed = _data.blockedDomains.remove(domain);
     if (!removed) return false;
     _persist();
