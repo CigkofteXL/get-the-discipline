@@ -7,15 +7,25 @@ import android.content.Intent
 class GtdDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
         if (!StrictModeManager.isEffectivelyLocked(context)) {
-            return "Kaldırma koruması devre dışı bırakılacak."
+            return NativeL10n.t(
+                context,
+                "Kaldırma koruması devre dışı bırakılacak.",
+                "Uninstall protection will be disabled."
+            )
         }
-        val remaining = StrictModeManager.formatRemainingTurkish(context)
+        val remaining = StrictModeManager.formatRemaining(context)
         return if (remaining.isNotEmpty()) {
-            "Katı Mod soğuma süresi devam ediyor ($remaining kaldı). " +
-                "Dürtü geçene kadar bekle."
+            NativeL10n.t(
+                context,
+                "Katı Mod soğuma süresi devam ediyor ($remaining kaldı). Dürtü geçene kadar bekle.",
+                "Strict Mode cooldown is in progress ($remaining left). Wait until the urge passes."
+            )
         } else {
-            "Katı Mod şu an aktif. Kapatmak için önce Get The Discipline " +
-                "içinden soğuma süresini başlatmalısın."
+            NativeL10n.t(
+                context,
+                "Katı Mod şu an aktif. Kapatmak için önce Get The Discipline içinden soğuma süresini başlatmalısın.",
+                "Strict Mode is active. Start the cooldown inside Get The Discipline first to disable it."
+            )
         }
     }
 }
