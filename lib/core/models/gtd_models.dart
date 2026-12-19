@@ -1,3 +1,5 @@
+import '../l10n/app_l10n.dart';
+
 const List<String> kDefaultTaskCategories = [
   'Beden',
   'Zihin',
@@ -30,6 +32,8 @@ class DomainPack {
 
   final String name;
   final List<String> domains;
+
+  String get localizedName => AppL10n.translateDomainPackName(name);
 }
 
 const List<DomainPack> kDomainPacks = [
@@ -97,6 +101,8 @@ class StrictSchedulePreset {
   final int endMinute;
   final List<int> days;
 
+  String get localizedLabel => AppL10n.translateSchedulePresetLabel(label);
+
   String get timeRangeLabel {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(startHour)}:${two(startMinute)} – ${two(endHour)}:${two(endMinute)}';
@@ -148,8 +154,10 @@ class StrictSchedule {
   final int startMinute;
   final int endHour;
   final int endMinute;
-  final List<int> days; // ISO 1=Pzt .. 7=Paz
+  final List<int> days; // ISO 1=Mon .. 7=Sun
   bool enabled;
+
+  String get localizedLabel => AppL10n.translateSchedulePresetLabel(label);
 
   static List<int> _normalizeDays(List<int>? raw) {
     if (raw == null || raw.isEmpty) return [1, 2, 3, 4, 5, 6, 7];
@@ -166,28 +174,19 @@ class StrictSchedule {
   String get timeRangeLabel => '$startFormatted – $endFormatted';
 
   String get daysSummaryLabel {
-    if (days.length == 7) return 'Her gün';
+    if (days.length == 7) return AppL10n.t('Her gün', 'Every day');
     if (days.length == 5 &&
         days.contains(1) &&
         days.contains(2) &&
         days.contains(3) &&
         days.contains(4) &&
         days.contains(5)) {
-      return 'Hafta içi';
+      return AppL10n.t('Hafta içi', 'Weekdays');
     }
     if (days.length == 2 && days.contains(6) && days.contains(7)) {
-      return 'Hafta sonu';
+      return AppL10n.t('Hafta sonu', 'Weekends');
     }
-    const names = {
-      1: 'Pzt',
-      2: 'Sal',
-      3: 'Çar',
-      4: 'Per',
-      5: 'Cum',
-      6: 'Cmt',
-      7: 'Paz',
-    };
-    return days.map((d) => names[d] ?? '').where((s) => s.isNotEmpty).join(', ');
+    return days.map(AppL10n.weekdayShort3).join(', ');
   }
 
   bool isActiveAt(DateTime now) {
@@ -206,6 +205,7 @@ class StrictSchedule {
           nowMinutes >= startMinutes &&
           nowMinutes < endMinutes;
     }
+    // Overnight window (e.g. 23:00 - 06:00)
     return (days.contains(todayIso) && nowMinutes >= startMinutes) ||
         (days.contains(yesterdayIso) && nowMinutes < endMinutes);
   }
@@ -297,11 +297,11 @@ class WeeklyDisciplineScore {
   final int cleanDaysLast7Days;
 
   String get gradeLabel {
-    if (totalScore >= 85) return 'ÇELİK İRADE';
-    if (totalScore >= 70) return 'DİSİPLİNLİ';
-    if (totalScore >= 50) return 'GELİŞİYOR';
-    if (totalScore >= 25) return 'ISINIYOR';
-    return 'BAŞLANGIÇ';
+    if (totalScore >= 85) return AppL10n.t('ÇELİK İRADE', 'IRON WILL');
+    if (totalScore >= 70) return AppL10n.t('DİSİPLİNLİ', 'DISCIPLINED');
+    if (totalScore >= 50) return AppL10n.t('GELİŞİYOR', 'BUILDING');
+    if (totalScore >= 25) return AppL10n.t('ISINIYOR', 'WARMING UP');
+    return AppL10n.t('BAŞLANGIÇ', 'STARTER');
   }
 }
 
@@ -345,49 +345,57 @@ String normalizeTaskCategory(String raw) {
 
 String formatDurationCompact(int totalSeconds) {
   final safe = totalSeconds < 0 ? 0 : totalSeconds;
-  if (safe < 60) return '$safe sn';
+  final en = AppL10n.isEnglish;
+  if (safe < 60) return en ? '${safe}s' : '$safe sn';
   final d = safe ~/ 86400;
   final h = (safe % 86400) ~/ 3600;
   final m = (safe % 3600) ~/ 60;
   if (d > 0) {
+    if (en) return h > 0 ? '${d}d ${h}h' : '${d}d';
     return h > 0 ? '${d}g ${h}s' : '$d gün';
   }
   if (h > 0) {
+    if (en) return m > 0 ? '${h}h ${m}m' : '${h}h';
     return m > 0 ? '${h}s ${m}dk' : '$h saat';
   }
-  return '$m dk';
+  return en ? '${m}m' : '$m dk';
 }
 
 String formatMinutesCompact(int totalMinutes) {
   final safe = totalMinutes < 0 ? 0 : totalMinutes;
-  if (safe < 60) return '$safe dk';
+  final en = AppL10n.isEnglish;
+  if (safe < 60) return en ? '${safe}m' : '$safe dk';
   final d = safe ~/ 1440;
   final h = (safe % 1440) ~/ 60;
   final m = safe % 60;
   if (d > 0) {
+    if (en) return h > 0 ? '${d}d ${h}h' : '${d}d';
     return h > 0 ? '${d}g ${h}s' : '$d gün';
   }
+  if (en) return m > 0 ? '${h}h ${m}m' : '${h}h';
   return m > 0 ? '${h}s ${m}dk' : '$h saat';
 }
 
 String formatMoneyTl(double amount) {
-  if (amount <= 0) return '0 TL';
+  final en = AppL10n.isEnglish;
+  if (amount <= 0) return en ? '\$0' : '0 TL';
   if (amount < 10) {
     final fixed = amount.toStringAsFixed(1);
     final clean =
         fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
-    return '$clean TL';
+    return en ? '\$$clean' : '$clean TL';
   }
   final rounded = amount.round().toString();
+  final sep = en ? ',' : '.';
   final buffer = StringBuffer();
   for (int i = 0; i < rounded.length; i++) {
     final fromRight = rounded.length - i;
     if (i > 0 && fromRight % 3 == 0) {
-      buffer.write('.');
+      buffer.write(sep);
     }
     buffer.write(rounded[i]);
   }
-  return '${buffer.toString()} TL';
+  return en ? '\$${buffer.toString()}' : '${buffer.toString()} TL';
 }
 
 enum DayStatus { clean, tough, relapse }
@@ -396,11 +404,11 @@ extension DayStatusExt on DayStatus {
   String get label {
     switch (this) {
       case DayStatus.clean:
-        return 'Temiz';
+        return AppL10n.t('Temiz', 'Clean');
       case DayStatus.tough:
-        return 'Zorlandım';
+        return AppL10n.t('Zorlandım', 'Tough');
       case DayStatus.relapse:
-        return 'Bozdum';
+        return AppL10n.t('Bozdum', 'Relapse');
     }
   }
 }
@@ -424,6 +432,10 @@ class ReminderConfig {
   int minute;
   bool enabled;
 
+  String get localizedLabel => AppL10n.translateDefaultText(label);
+  String get localizedTitle => AppL10n.translateDefaultText(title);
+  String get localizedBody => AppL10n.translateDefaultText(body);
+
   String get formattedTime {
     final h = hour.toString().padLeft(2, '0');
     final m = minute.toString().padLeft(2, '0');
@@ -435,6 +447,16 @@ class ReminderConfig {
         'label': label,
         'title': title,
         'body': body,
+        'hour': hour,
+        'minute': minute,
+        'enabled': enabled,
+      };
+
+  Map<String, dynamic> toLocalizedNativeJson() => {
+        'id': id,
+        'label': localizedLabel,
+        'title': localizedTitle,
+        'body': localizedBody,
         'hour': hour,
         'minute': minute,
         'enabled': enabled,
@@ -502,6 +524,9 @@ class DisciplineTask {
   final Set<String> completedDays;
   int bestStreak;
 
+  String get localizedTitle => AppL10n.translateDefaultText(title);
+  String get localizedCategory => AppL10n.translateCategory(category);
+
   bool completedOn(DateTime date) =>
       completedDays.contains(GtdSnapshot.dayKeyOf(date));
 
@@ -521,7 +546,8 @@ class DisciplineTask {
     }
 
     int streak = 0;
-    while (streak < 3650 && completedDays.contains(GtdSnapshot.dayKeyOf(cursor))) {
+    while (
+        streak < 3650 && completedDays.contains(GtdSnapshot.dayKeyOf(cursor))) {
       streak += 1;
       cursor = cursor.subtract(const Duration(days: 1));
     }
@@ -579,6 +605,9 @@ class RelapseEntry {
   final String note;
   final int lostStreakDays;
 
+  String get localizedTrigger => AppL10n.translateTrigger(trigger);
+  String get localizedNote => AppL10n.translateDefaultText(note);
+
   Map<String, dynamic> toJson() => {
         'date': date.toIso8601String(),
         'trigger': trigger,
@@ -623,6 +652,8 @@ class AddictionTracker {
   int dailyMinutesSpent;
   Map<String, DayStatus> dayLogs;
   List<RelapseEntry> relapses;
+
+  String get localizedName => AppL10n.translateAddictionPreset(name);
 
   Duration elapsedAt(DateTime now) {
     final diff = now.difference(streakStart);
@@ -708,6 +739,10 @@ class Milestone {
   final int days;
   final String title;
   final String subtitle;
+
+  String get localizedTitle => AppL10n.translateMilestoneTitle(days, title);
+  String get localizedSubtitle =>
+      AppL10n.translateMilestoneSubtitle(days, subtitle);
 }
 
 class DnsProvider {
@@ -722,6 +757,10 @@ class DnsProvider {
   final String privateDnsHost;
   final String ipv4;
   final String description;
+
+  String get localizedName => AppL10n.translateDnsName(name);
+  String get localizedDescription =>
+      AppL10n.translateDnsDescription(privateDnsHost, description);
 }
 
 const List<Milestone> kMilestones = [
@@ -822,7 +861,7 @@ class GtdSnapshot {
   List<StrictSchedule> strictSchedules;
   String appPin;
   bool discreetMode;
-  String languageCode; // 'system' | 'tr' | 'en'
+  String languageCode;
 
   AddictionTracker get activeAddiction {
     if (addictions.isEmpty) {
@@ -944,8 +983,8 @@ class GtdSnapshot {
     final rawAddictions = json['addictions'] as List<dynamic>?;
     final rawReminders = json['reminders'] as List<dynamic>?;
     final rawPanicActions = json['panicActions'] as List<dynamic>?;
-    final rawDailyFocus = json['dailyFocusMinutes'] as Map<String, dynamic>?;
     final rawStrictSchedules = json['strictSchedules'] as List<dynamic>?;
+    final rawDailyFocus = json['dailyFocusMinutes'] as Map<String, dynamic>?;
 
     List<AddictionTracker> parsedAddictions = [];
     if (rawAddictions != null && rawAddictions.isNotEmpty) {
@@ -1026,6 +1065,13 @@ class GtdSnapshot {
             .where((e) => e.isNotEmpty)
             .toList();
 
+    final parsedSchedules = rawStrictSchedules == null
+        ? <StrictSchedule>[]
+        : rawStrictSchedules
+            .whereType<Map<String, dynamic>>()
+            .map(StrictSchedule.fromJson)
+            .toList();
+
     final parsedDailyFocus = <String, int>{};
     if (rawDailyFocus != null) {
       rawDailyFocus.forEach((key, value) {
@@ -1036,19 +1082,14 @@ class GtdSnapshot {
       });
     }
 
-    final parsedSchedules = rawStrictSchedules == null
-        ? <StrictSchedule>[]
-        : rawStrictSchedules
-            .whereType<Map<String, dynamic>>()
-            .map(StrictSchedule.fromJson)
-            .toList();
-
     final rawPin = (json['appPin'] as String? ?? '').trim();
     final validPin = RegExp(r'^\d{4}$').hasMatch(rawPin) ? rawPin : '';
     final rawLang =
         (json['languageCode'] as String? ?? 'system').trim().toLowerCase();
     final validLang =
-        (rawLang == 'tr' || rawLang == 'en') ? rawLang : 'system';
+        (rawLang == 'tr' || rawLang == 'en' || rawLang == 'system')
+            ? rawLang
+            : 'system';
 
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
