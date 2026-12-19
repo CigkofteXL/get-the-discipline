@@ -15,7 +15,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE)
                     ?: "Get The Discipline"
                 val body = intent.getStringExtra(ReminderScheduler.EXTRA_BODY)
-                    ?: "Günlük kontrolünü unutma."
+                    ?: NativeL10n.t(
+                        context,
+                        "Günlük kontrolünü unutma.",
+                        "Don't forget your daily check-in."
+                    )
                 val hour = intent.getIntExtra(ReminderScheduler.EXTRA_HOUR, 21)
                 val minute = intent.getIntExtra(ReminderScheduler.EXTRA_MINUTE, 0)
 
@@ -35,8 +39,12 @@ class ReminderReceiver : BroadcastReceiver() {
                 ReminderScheduler.showNotification(
                     context = context,
                     id = 1998,
-                    title = "Odak tamamlandı",
-                    body = "$mins dakikalık odak bloğunu tamamladın."
+                    title = NativeL10n.t(context, "Odak tamamlandı", "Focus session complete"),
+                    body = NativeL10n.t(
+                        context,
+                        "$mins dakikalık odak bloğunu tamamladın.",
+                        "You completed your $mins-minute focus block."
+                    )
                 )
             }
             Intent.ACTION_BOOT_COMPLETED,
