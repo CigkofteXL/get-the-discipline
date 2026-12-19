@@ -37,8 +37,8 @@ class GtdController extends ChangeNotifier {
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
   bool _batteryOptimizationIgnored = false;
   AppVersionInfo _appVersion = const AppVersionInfo(
-    versionName: '1.5.0',
-    versionCode: 10,
+    versionName: '1.5.1',
+    versionCode: 11,
   );
 
   // Focus Timer (wall-clock based so screen lock doesn't drift)
@@ -73,6 +73,7 @@ class GtdController extends ChangeNotifier {
     _data.languageCode = valid;
     AppL10n.setLanguageCode(valid);
     _persist();
+    unawaited(_native.setLanguageCode(valid));
     unawaited(_syncRemindersNative());
     notifyListeners();
   }
@@ -498,6 +499,8 @@ class GtdController extends ChangeNotifier {
 
   Future<void> _syncNativeOnStart() async {
     if (!_native.isSupported || _disposed) return;
+    await _native.setLanguageCode(_data.languageCode);
+    if (_disposed) return;
     _appVersion = await _native.getAppVersion();
     if (_disposed) return;
     await _native.updateBlockedDomains(_data.blockedDomains);
@@ -651,7 +654,6 @@ class GtdController extends ChangeNotifier {
     final schedule = _data.strictSchedules[idx];
     _now = DateTime.now();
 
-    // Prevent turning off an active schedule or any schedule while manual strict mode is locked
     if (!enabled && (schedule.isActiveAt(_now) || _strictMode.manualEnabled)) {
       return false;
     }
@@ -830,6 +832,7 @@ class GtdController extends ChangeNotifier {
       _updateAllBestStreaks(_now);
       await _persist();
       if (_disposed) return true;
+      await _native.setLanguageCode(_data.languageCode);
       await _native.updateBlockedDomains(_data.blockedDomains);
       await _syncRemindersNative();
       await _syncStrictSchedulesNative();
