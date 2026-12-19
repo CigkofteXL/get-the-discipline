@@ -634,6 +634,18 @@ class DashboardScreen extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
+                child: InkWell(
+                  onTap: onOpenProtocolTab,
+                  borderRadius: BorderRadius.circular(10),
+                  child: _StripStat(
+                    label: 'HAFTALIK SKOR',
+                    value: '${weeklyScore.totalScore}/100',
+                    accent: true,
+                  ),
+                ),
+              ),
+              Container(width: 1, height: 28, color: GtdColors.borderSubtle),
+              Expanded(
                 child: _StripStat(
                   label: 'EN İYİ SERİ',
                   value: controller.formattedBestStreak,
@@ -642,131 +654,9 @@ class DashboardScreen extends StatelessWidget {
               Container(width: 1, height: 28, color: GtdColors.borderSubtle),
               Expanded(
                 child: _StripStat(
-                  label: 'PUAN',
-                  value: '${controller.disciplineXp} XP',
-                  accent: true,
-                ),
-              ),
-              Container(width: 1, height: 28, color: GtdColors.borderSubtle),
-              Expanded(
-                child: _StripStat(
                   label: 'BUGÜN ODAK',
                   value: '${controller.focusMinutesToday} dk',
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // ==================== WEEKLY DISCIPLINE SCORE ====================
-        GtdCard(
-          padding: const EdgeInsets.all(18),
-          highlight: weeklyScore.totalScore >= 70,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GtdSectionHeader(
-                title: 'HAFTALIK DİSİPLİN SKORU',
-                trailing: InkWell(
-                  onTap: onOpenProtocolTab,
-                  child: const Text(
-                    'Isı haritası →',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: GtdColors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${weeklyScore.totalScore}',
-                    style: GtdText.display(
-                      size: 40,
-                      letterSpacing: -1.5,
-                      color: weeklyScore.totalScore >= 50
-                          ? GtdColors.accent
-                          : GtdColors.textPrimary,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6, left: 4),
-                    child: Text(
-                      '/ 100',
-                      style: GtdText.mono(
-                        size: 13,
-                        color: GtdColors.textMuted,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: GtdColors.accentSoft,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: GtdColors.accent.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Text(
-                      weeklyScore.gradeLabel,
-                      style: GtdText.label(
-                        size: 10,
-                        color: GtdColors.accent,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: weeklyScore.totalScore / 100.0,
-                  minHeight: 5,
-                  backgroundColor: GtdColors.border,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(GtdColors.accent),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ScoreBreakdownTile(
-                      label: 'GÖREV',
-                      points: '${weeklyScore.taskScore}/45',
-                      detail:
-                          '${weeklyScore.weeklyTasksCompleted}/${weeklyScore.weeklyTaskTarget}',
-                    ),
-                  ),
-                  Container(width: 1, height: 28, color: GtdColors.borderSubtle),
-                  Expanded(
-                    child: _ScoreBreakdownTile(
-                      label: 'ODAK',
-                      points: '${weeklyScore.focusScore}/30',
-                      detail: '${weeklyScore.weeklyFocusMinutes} dk',
-                    ),
-                  ),
-                  Container(width: 1, height: 28, color: GtdColors.borderSubtle),
-                  Expanded(
-                    child: _ScoreBreakdownTile(
-                      label: 'TEMİZ GÜN',
-                      points: '${weeklyScore.cleanScore}/25',
-                      detail: '${weeklyScore.weeklyCleanDays}/7 gün',
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
@@ -1009,14 +899,25 @@ class DashboardScreen extends StatelessWidget {
                               color: GtdColors.accentSoft,
                               borderRadius: BorderRadius.circular(7),
                             ),
-                            child: Text(
-                              '${streak}g',
-                              style: GtdText.mono(
-                                size: 10.5,
-                                weight: FontWeight.w700,
-                                color: GtdColors.accent,
-                                letterSpacing: 0.4,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.local_fire_department_rounded,
+                                  size: 12,
+                                  color: GtdColors.accent,
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '${streak}g',
+                                  style: GtdText.mono(
+                                    size: 10.5,
+                                    weight: FontWeight.w700,
+                                    color: GtdColors.accent,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -1025,21 +926,20 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 );
               }),
-              if (tasks.length > 4)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onOpenProtocolTab,
-                    style: TextButton.styleFrom(
-                      foregroundColor: GtdColors.textSecondary,
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: const Text(
-                      'Tüm görevler →',
-                      style: TextStyle(fontSize: 12),
-                    ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: onOpenProtocolTab,
+                  style: TextButton.styleFrom(
+                    foregroundColor: GtdColors.textSecondary,
+                    padding: EdgeInsets.zero,
+                  ),
+                  child: const Text(
+                    'Skor & ısı haritası →',
+                    style: TextStyle(fontSize: 12),
                   ),
                 ),
+              ),
             ],
           ),
         ),
@@ -1069,46 +969,6 @@ class DashboardScreen extends StatelessWidget {
                 discreet: controller.discreetMode,
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ScoreBreakdownTile extends StatelessWidget {
-  const _ScoreBreakdownTile({
-    required this.label,
-    required this.points,
-    required this.detail,
-  });
-
-  final String label;
-  final String points;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: GtdText.label(size: 9, letterSpacing: 1.2)),
-        const SizedBox(height: 4),
-        Text(
-          points,
-          style: GtdText.mono(
-            size: 12.5,
-            weight: FontWeight.w700,
-            color: GtdColors.textPrimary,
-            letterSpacing: 0.4,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          detail,
-          style: const TextStyle(
-            fontSize: 10.5,
-            color: GtdColors.textMuted,
           ),
         ),
       ],
