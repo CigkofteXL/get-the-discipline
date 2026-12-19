@@ -80,6 +80,170 @@ const List<DomainPack> kDomainPacks = [
   ),
 ];
 
+class StrictSchedulePreset {
+  const StrictSchedulePreset({
+    required this.label,
+    required this.startHour,
+    required this.startMinute,
+    required this.endHour,
+    required this.endMinute,
+    required this.days,
+  });
+
+  final String label;
+  final int startHour;
+  final int startMinute;
+  final int endHour;
+  final int endMinute;
+  final List<int> days;
+
+  String get timeRangeLabel {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(startHour)}:${two(startMinute)} – ${two(endHour)}:${two(endMinute)}';
+  }
+}
+
+const List<StrictSchedulePreset> kStrictSchedulePresets = [
+  StrictSchedulePreset(
+    label: 'Ders Bloğu',
+    startHour: 19,
+    startMinute: 0,
+    endHour: 21,
+    endMinute: 30,
+    days: [1, 2, 3, 4, 5],
+  ),
+  StrictSchedulePreset(
+    label: 'Gece Uykusu',
+    startHour: 23,
+    startMinute: 0,
+    endHour: 6,
+    endMinute: 0,
+    days: [1, 2, 3, 4, 5, 6, 7],
+  ),
+  StrictSchedulePreset(
+    label: 'Sabah Odak',
+    startHour: 6,
+    startMinute: 0,
+    endHour: 9,
+    endMinute: 0,
+    days: [1, 2, 3, 4, 5, 6, 7],
+  ),
+];
+
+class StrictSchedule {
+  StrictSchedule({
+    required this.id,
+    required this.label,
+    required this.startHour,
+    required this.startMinute,
+    required this.endHour,
+    required this.endMinute,
+    List<int>? days,
+    this.enabled = true,
+  }) : days = _normalizeDays(days);
+
+  final String id;
+  final String label;
+  final int startHour;
+  final int startMinute;
+  final int endHour;
+  final int endMinute;
+  final List<int> days; // ISO 1=Pzt .. 7=Paz
+  bool enabled;
+
+  static List<int> _normalizeDays(List<int>? raw) {
+    if (raw == null || raw.isEmpty) return [1, 2, 3, 4, 5, 6, 7];
+    final cleaned = raw.where((d) => d >= 1 && d <= 7).toSet().toList()..sort();
+    return cleaned.isEmpty ? [1, 2, 3, 4, 5, 6, 7] : cleaned;
+  }
+
+  String get startFormatted =>
+      '${startHour.toString().padLeft(2, '0')}:${startMinute.toString().padLeft(2, '0')}';
+
+  String get endFormatted =>
+      '${endHour.toString().padLeft(2, '0')}:${endMinute.toString().padLeft(2, '0')}';
+
+  String get timeRangeLabel => '$startFormatted – $endFormatted';
+
+  String get daysSummaryLabel {
+    if (days.length == 7) return 'Her gün';
+    if (days.length == 5 &&
+        days.contains(1) &&
+        days.contains(2) &&
+        days.contains(3) &&
+        days.contains(4) &&
+        days.contains(5)) {
+      return 'Hafta içi';
+    }
+    if (days.length == 2 && days.contains(6) && days.contains(7)) {
+      return 'Hafta sonu';
+    }
+    const names = {
+      1: 'Pzt',
+      2: 'Sal',
+      3: 'Çar',
+      4: 'Per',
+      5: 'Cum',
+      6: 'Cmt',
+      7: 'Paz',
+    };
+    return days.map((d) => names[d] ?? '').where((s) => s.isNotEmpty).join(', ');
+  }
+
+  bool isActiveAt(DateTime now) {
+    if (!enabled) return false;
+    final todayIso = now.weekday; // 1=Mon..7=Sun
+    final yesterdayIso = todayIso == 1 ? 7 : todayIso - 1;
+    final nowMinutes = now.hour * 60 + now.minute;
+    final startMinutes = startHour * 60 + startMinute;
+    final endMinutes = endHour * 60 + endMinute;
+
+    if (startMinutes == endMinutes) {
+      return days.contains(todayIso);
+    }
+    if (startMinutes < endMinutes) {
+      return days.contains(todayIso) &&
+          nowMinutes >= startMinutes &&
+          nowMinutes < endMinutes;
+    }
+    // Overnight window (e.g. 23:00 - 06:00)
+    return (days.contains(todayIso) && nowMinutes >= startMinutes) ||
+        (days.contains(yesterdayIso) && nowMinutes < endMinutes);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'startHour': startHour,
+        'startMinute': startMinute,
+        'endHour': endHour,
+        'endMinute': endMinute,
+        'days': days,
+        'enabled': enabled,
+      };
+
+  factory StrictSchedule.fromJson(Map<String, dynamic> json) {
+    final rawDays = json['days'] as List<dynamic>?;
+    final parsedDays = rawDays == null
+        ? null
+        : rawDays.map((e) => (e as num?)?.toInt() ?? 0).toList();
+    final rawLabel = (json['label'] as String? ?? '').trim();
+    final rawId = (json['id'] as String? ?? '').trim();
+    return StrictSchedule(
+      id: rawId.isEmpty
+          ? DateTime.now().microsecondsSinceEpoch.toString()
+          : rawId,
+      label: rawLabel.isEmpty ? 'Planlı Kilit' : rawLabel,
+      startHour: ((json['startHour'] as num?)?.toInt() ?? 23).clamp(0, 23),
+      startMinute: ((json['startMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+      endHour: ((json['endHour'] as num?)?.toInt() ?? 6).clamp(0, 23),
+      endMinute: ((json['endMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+      days: parsedDays,
+      enabled: json['enabled'] as bool? ?? true,
+    );
+  }
+}
+
 class RiskyHourInsight {
   const RiskyHourInsight({
     required this.startHour,
@@ -628,11 +792,13 @@ class GtdSnapshot {
     required this.blockedDomains,
     List<ReminderConfig>? reminders,
     List<String>? panicActions,
+    List<StrictSchedule>? strictSchedules,
     this.appPin = '',
     this.discreetMode = false,
   })  : dailyFocusMinutes = dailyFocusMinutes ?? <String, int>{},
         reminders = reminders ?? defaultReminders(),
-        panicActions = panicActions ?? List<String>.from(kDefaultPanicActions);
+        panicActions = panicActions ?? List<String>.from(kDefaultPanicActions),
+        strictSchedules = strictSchedules ?? <StrictSchedule>[];
 
   bool onboardingCompleted;
   List<AddictionTracker> addictions;
@@ -652,6 +818,7 @@ class GtdSnapshot {
   List<String> blockedDomains;
   List<ReminderConfig> reminders;
   List<String> panicActions;
+  List<StrictSchedule> strictSchedules;
   String appPin;
   bool discreetMode;
 
@@ -733,6 +900,7 @@ class GtdSnapshot {
       blockedDomains: ['pornhub.com', 'xvideos.com', 'xnxx.com', 'onlyfans.com'],
       reminders: defaultReminders(),
       panicActions: List<String>.from(kDefaultPanicActions),
+      strictSchedules: <StrictSchedule>[],
       appPin: '',
       discreetMode: false,
     );
@@ -757,6 +925,7 @@ class GtdSnapshot {
         'blockedDomains': blockedDomains,
         'reminders': reminders.map((r) => r.toJson()).toList(),
         'panicActions': panicActions,
+        'strictSchedules': strictSchedules.map((s) => s.toJson()).toList(),
         'appPin': appPin,
         'discreetMode': discreetMode,
       };
@@ -771,6 +940,7 @@ class GtdSnapshot {
     final rawAddictions = json['addictions'] as List<dynamic>?;
     final rawReminders = json['reminders'] as List<dynamic>?;
     final rawPanicActions = json['panicActions'] as List<dynamic>?;
+    final rawStrictSchedules = json['strictSchedules'] as List<dynamic>?;
     final rawDailyFocus = json['dailyFocusMinutes'] as Map<String, dynamic>?;
 
     List<AddictionTracker> parsedAddictions = [];
@@ -852,6 +1022,13 @@ class GtdSnapshot {
             .where((e) => e.isNotEmpty)
             .toList();
 
+    final parsedSchedules = rawStrictSchedules == null
+        ? <StrictSchedule>[]
+        : rawStrictSchedules
+            .whereType<Map<String, dynamic>>()
+            .map(StrictSchedule.fromJson)
+            .toList();
+
     final parsedDailyFocus = <String, int>{};
     if (rawDailyFocus != null) {
       rawDailyFocus.forEach((key, value) {
@@ -897,6 +1074,7 @@ class GtdSnapshot {
       panicActions: parsedPanicActions.isEmpty
           ? List<String>.from(kDefaultPanicActions)
           : parsedPanicActions,
+      strictSchedules: parsedSchedules,
       appPin: validPin,
       discreetMode: json['discreetMode'] as bool? ?? false,
     );
