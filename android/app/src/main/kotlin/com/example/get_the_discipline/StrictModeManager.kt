@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
 
@@ -29,12 +28,15 @@ data class NativeStrictSchedule(
         if (!enabled) return false
         val startTotal = startHour * 60 + startMinute
         val endTotal = endHour * 60 + endMinute
-        if (startTotal == endTotal) return false
 
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val nowTotal = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val todayIso = calendarDayToIso(cal.get(Calendar.DAY_OF_WEEK))
         val activeDays = if (days.isEmpty()) ALL_DAYS else days
+
+        if (startTotal == endTotal) {
+            return todayIso in activeDays
+        }
 
         return if (startTotal < endTotal) {
             todayIso in activeDays && nowTotal in startTotal until endTotal
@@ -71,7 +73,7 @@ object StrictModeManager {
     private const val KEY_BLOCKED_EVENTS = "strict_blocked_events"
     private const val KEY_SCHEDULES_JSON = "strict_schedules_json"
 
-    private const val DEFAULT_COOLDOWN_MINUTES = 720 // 12 saat
+    private const val DEFAULT_COOLDOWN_MINUTES = 720 // 12 hours
 
     private val PROTECTED_SYSTEM_PACKAGES = setOf(
         "android",
@@ -111,8 +113,9 @@ object StrictModeManager {
         }
     }
 
-    private fun parseSchedulesJson(rawJson: String): List<NativeStrictSchedule> {
+    private fun parseSchedulesJson(context: Context, rawJson: String): List<NativeStrictSchedule> {
         if (rawJson.isBlank()) return emptyList()
+        val defaultName = NativeL10n.t(context, "Planlı Kilit", "Scheduled Lock")
         return try {
             val arr = JSONArray(rawJson)
             val list = ArrayList<NativeStrictSchedule>(arr.length())
@@ -120,8 +123,13 @@ object StrictModeManager {
                 val obj = arr.optJSONObject(i) ?: continue
                 val id = obj.optString("id", "").trim()
                 if (id.isEmpty()) continue
-                val name = obj.optString("name", "Planlı Kilit").trim()
-                    .ifEmpty { "Planlı Kilit" }
+                val labelRaw = obj.optString("label", "").trim()
+                val nameRaw = obj.optString("name", "").trim()
+                val name = when {
+                    labelRaw.isNotEmpty() -> labelRaw
+                    nameRaw.isNotEmpty() -> nameRaw
+                    else -> defaultName
+                }
                 val daysArr = obj.optJSONArray("days")
                 val days = mutableSetOf<Int>()
                 if (daysArr != null) {
@@ -151,7 +159,7 @@ object StrictModeManager {
 
     fun getSchedules(context: Context): List<NativeStrictSchedule> {
         val raw = prefs(context).getString(KEY_SCHEDULES_JSON, "[]") ?: "[]"
-        return parseSchedulesJson(raw)
+        return parseSchedulesJson(context, raw)
     }
 
     fun findActiveSchedule(
@@ -170,7 +178,7 @@ object StrictModeManager {
     @Synchronized
     fun syncSchedules(context: Context, schedulesJson: String): Boolean {
         val now = System.currentTimeMillis()
-        val incoming = parseSchedulesJson(schedulesJson)
+        val incoming = parseSchedulesJson(context, schedulesJson)
         val currentlyActive = getSchedules(context).filter { it.isActiveAt(now) }
 
         // Prevent disabling or deleting a schedule that is currently active
@@ -245,16 +253,25 @@ object StrictModeManager {
         return if (diffMs <= 0L) 0L else (diffMs + 999L) / 1000L
     }
 
-    fun formatRemainingTurkish(context: Context): String {
+    fun formatRemaining(context: Context): String {
         val total = getRemainingUnlockSeconds(context)
         if (total <= 0L) return ""
         val hours = total / 3600L
         val mins = (total % 3600L) / 60L
         val secs = total % 60L
-        return when {
-            hours > 0L -> if (mins > 0L) "$hours sa $mins dk" else "$hours saat"
-            mins > 0L -> if (secs > 0L) "$mins dk $secs sn" else "$mins dk"
-            else -> "$secs sn"
+        val en = NativeL10n.isEnglish(context)
+        return if (en) {
+            when {
+                hours > 0L -> if (mins > 0L) "${hours}h ${mins}m" else "${hours}h"
+                mins > 0L -> if (secs > 0L) "${mins}m ${secs}s" else "${mins}m"
+                else -> "${secs}s"
+            }
+        } else {
+            when {
+                hours > 0L -> if (mins > 0L) "$hours sa $mins dk" else "$hours saat"
+                mins > 0L -> if (secs > 0L) "$mins dk $secs sn" else "$mins dk"
+                else -> "$secs sn"
+            }
         }
     }
 
@@ -348,14 +365,16 @@ object StrictModeManager {
     fun getStatusMap(context: Context): Map<String, Any> {
         val manualLocked = isManualLocked(context)
         val activeSchedule = findActiveSchedule(context)
+        val scheduleActive = activeSchedule != null
         val p = prefs(context)
         val unlockAt = if (manualLocked) p.getLong(KEY_UNLOCK_AT, 0L) else 0L
         val remainingSec = getRemainingUnlockSeconds(context)
         return mapOf(
-            "enabled" to manualLocked,
-            "scheduledActive" to (activeSchedule != null),
-            "activeScheduleName" to (activeSchedule?.name ?: ""),
-            "activeScheduleEndLabel" to (activeSchedule?.endLabel ?: ""),
+            "enabled" to (manualLocked || scheduleActive),
+            "manualEnabled" to manualLocked,
+            "scheduleActive" to scheduleActive,
+            "activeScheduleLabel" to (activeSchedule?.name ?: ""),
+            "activeScheduleUntil" to (activeSchedule?.endLabel ?: ""),
             "cooldownMinutes" to getCooldownMinutes(context),
             "unlockAtMillis" to unlockAt,
             "remainingUnlockSeconds" to remainingSec,
@@ -401,8 +420,9 @@ object StrictModeManager {
             byPackage[lower] = if (label.isNotEmpty()) label else pkg
         }
 
+        val sortLocale = if (NativeL10n.isEnglish(context)) Locale.US else Locale.forLanguageTag("tr")
         return byPackage.entries
-            .sortedBy { it.value.lowercase(Locale.forLanguageTag("tr")) }
+            .sortedBy { it.value.lowercase(sortLocale) }
             .map { mapOf("package" to it.key, "name" to it.value) }
     }
 }
