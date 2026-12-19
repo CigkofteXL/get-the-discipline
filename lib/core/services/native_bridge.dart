@@ -20,10 +20,9 @@ class InstalledAppInfo {
 class StrictModeStatus {
   const StrictModeStatus({
     required this.enabled,
-    required this.manualEnabled,
-    required this.scheduleActive,
-    required this.activeScheduleLabel,
-    required this.activeScheduleUntil,
+    this.scheduledActive = false,
+    this.activeScheduleName = '',
+    this.activeScheduleEndLabel = '',
     required this.cooldownMinutes,
     required this.unlockAtMillis,
     required this.remainingUnlockSeconds,
@@ -36,10 +35,9 @@ class StrictModeStatus {
 
   const StrictModeStatus.initial()
       : enabled = false,
-        manualEnabled = false,
-        scheduleActive = false,
-        activeScheduleLabel = '',
-        activeScheduleUntil = '',
+        scheduledActive = false,
+        activeScheduleName = '',
+        activeScheduleEndLabel = '',
         cooldownMinutes = 720,
         unlockAtMillis = 0,
         remainingUnlockSeconds = 0,
@@ -50,10 +48,9 @@ class StrictModeStatus {
         accessibilityActive = false;
 
   final bool enabled;
-  final bool manualEnabled;
-  final bool scheduleActive;
-  final String activeScheduleLabel;
-  final String activeScheduleUntil;
+  final bool scheduledActive;
+  final String activeScheduleName;
+  final String activeScheduleEndLabel;
   final int cooldownMinutes;
   final int unlockAtMillis;
   final int remainingUnlockSeconds;
@@ -63,16 +60,16 @@ class StrictModeStatus {
   final bool deviceAdminActive;
   final bool accessibilityActive;
 
-  bool get isUnlockCountdownActive => manualEnabled && unlockAtMillis > 0;
+  bool get isAnyLockActive => enabled || scheduledActive;
+  bool get isUnlockCountdownActive => enabled && unlockAtMillis > 0;
   bool get hasAnyPermission => deviceAdminActive || accessibilityActive;
   bool get hasAllPermissions => deviceAdminActive && accessibilityActive;
 
   StrictModeStatus copyWith({
     bool? enabled,
-    bool? manualEnabled,
-    bool? scheduleActive,
-    String? activeScheduleLabel,
-    String? activeScheduleUntil,
+    bool? scheduledActive,
+    String? activeScheduleName,
+    String? activeScheduleEndLabel,
     int? cooldownMinutes,
     int? unlockAtMillis,
     int? remainingUnlockSeconds,
@@ -84,10 +81,10 @@ class StrictModeStatus {
   }) {
     return StrictModeStatus(
       enabled: enabled ?? this.enabled,
-      manualEnabled: manualEnabled ?? this.manualEnabled,
-      scheduleActive: scheduleActive ?? this.scheduleActive,
-      activeScheduleLabel: activeScheduleLabel ?? this.activeScheduleLabel,
-      activeScheduleUntil: activeScheduleUntil ?? this.activeScheduleUntil,
+      scheduledActive: scheduledActive ?? this.scheduledActive,
+      activeScheduleName: activeScheduleName ?? this.activeScheduleName,
+      activeScheduleEndLabel:
+          activeScheduleEndLabel ?? this.activeScheduleEndLabel,
       cooldownMinutes: cooldownMinutes ?? this.cooldownMinutes,
       unlockAtMillis: unlockAtMillis ?? this.unlockAtMillis,
       remainingUnlockSeconds:
@@ -219,13 +216,11 @@ class NativeBridge {
       );
       if (raw == null) return const StrictModeStatus.initial();
       final rawPackages = raw['blockedPackages'] as List<dynamic>? ?? const [];
-      final enabled = raw['enabled'] as bool? ?? false;
       return StrictModeStatus(
-        enabled: enabled,
-        manualEnabled: raw['manualEnabled'] as bool? ?? enabled,
-        scheduleActive: raw['scheduleActive'] as bool? ?? false,
-        activeScheduleLabel: raw['activeScheduleLabel'] as String? ?? '',
-        activeScheduleUntil: raw['activeScheduleUntil'] as String? ?? '',
+        enabled: raw['enabled'] as bool? ?? false,
+        scheduledActive: raw['scheduledActive'] as bool? ?? false,
+        activeScheduleName: raw['activeScheduleName'] as String? ?? '',
+        activeScheduleEndLabel: raw['activeScheduleEndLabel'] as String? ?? '',
         cooldownMinutes: (raw['cooldownMinutes'] as num?)?.toInt() ?? 720,
         unlockAtMillis: (raw['unlockAtMillis'] as num?)?.toInt() ?? 0,
         remainingUnlockSeconds:
@@ -243,10 +238,11 @@ class NativeBridge {
     }
   }
 
-  Future<bool> syncStrictSchedules(List<Map<String, dynamic>> payload) =>
-      _invokeBool('syncStrictSchedules', {
-        'schedulesJson': jsonEncode(payload),
-      });
+  Future<bool> syncStrictSchedules(List<Map<String, dynamic>> payload) {
+    return _invokeBool('syncStrictSchedules', {
+      'schedulesJson': jsonEncode(payload),
+    });
+  }
 
   Future<bool> requestDeviceAdmin() => _invokeBool('requestDeviceAdmin');
 
