@@ -79,7 +79,7 @@ class MainActivity : FlutterActivity() {
 
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "consumeInitialPanicRequest" -> {
+                "consumeInitialPanicRequest", "consumePendingPanicLaunch" -> {
                     val value = pendingOpenPanic
                     pendingOpenPanic = false
                     result.success(value)
@@ -265,6 +265,11 @@ class MainActivity : FlutterActivity() {
                 // ==================== STRICT MODE ====================
                 "getStrictModeStatus" -> {
                     result.success(StrictModeManager.getStatusMap(this))
+                }
+
+                "syncStrictSchedules" -> {
+                    val json = call.argument<String>("schedulesJson") ?: "[]"
+                    result.success(StrictModeManager.syncSchedules(this, json))
                 }
 
                 "requestDeviceAdmin" -> {
