@@ -120,6 +120,146 @@ class _ShieldScreenState extends State<ShieldScreen> {
     }
   }
 
+  Future<void> _handleOpenVpnSettings() async {
+    final c = widget.controller;
+    if (!c.isAndroidNativeSupported) {
+      _toast('VPN ayarları yalnızca Android cihazlarda açılır.');
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final opened = await c.openVpnSettings();
+    if (!mounted) return;
+    if (!opened) {
+      _toast(
+        'Ayarlar → Ağ ve İnternet → VPN bölümünden Get The Discipline\'i seçebilirsin.',
+      );
+    }
+  }
+
+  void _openPrivacySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtdColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: GtdColors.borderStrong),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: GtdColors.borderStrong,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'GİZLİLİK VE VERİ POLİTİKASI',
+                  style: GtdText.label(color: GtdColors.accent),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Get The Discipline tamamen çevrimdışı (offline-first) çalışır. Hesap, sunucu veya takip aracı kullanmaz.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: GtdColors.textPrimary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _privacyPoint(
+                  'Veriler yalnızca cihazında kalır',
+                  'Sayaçların, görevlerin, takvim kayıtların, notların ve PIN bilgin yalnızca telefonunun yerel hafızasında saklanır.',
+                ),
+                const SizedBox(height: 10),
+                _privacyPoint(
+                  'Yerel VPN engelleyici',
+                  'İnternet trafiğini hiçbir uzak sunucuya yönlendirmez; yalnızca cihaz içinde engelli alan adlarının DNS sorgularını durdurur.',
+                ),
+                const SizedBox(height: 10),
+                _privacyPoint(
+                  'Erişilebilirlik ve Cihaz Yöneticisi',
+                  'Yalnızca Katı Mod veya Planlı Kilit aktifken seçtiğin uygulamaları engellemek ve kilidi erken kaldırmayı önlemek için çalışır. Şifre, mesaj veya ekran içeriği kaydedilmez.',
+                ),
+                const SizedBox(height: 10),
+                _privacyPoint(
+                  'Veri kontrolü sende',
+                  'İstediğin an Ayarlar → Yedekleme (JSON) bölümünden tüm verilerini dışa aktarabilir veya uygulamayı kaldırarak tamamen silebilirsin.',
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: GtdColors.textPrimary,
+                      foregroundColor: GtdColors.bg,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      'TAMAM',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _privacyPoint(String title, String body) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: GtdColors.bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: GtdColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: GtdColors.accent,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            body,
+            style: const TextStyle(
+              fontSize: 12,
+              color: GtdColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _handleApplyRiskyHourReminder(RiskyHourInsight insight) async {
     HapticFeedback.selectionClick();
     final ok = await widget.controller.applyRiskyHourReminder(
@@ -848,7 +988,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
       children: [
         AddictionSwitcherBar(controller: c),
 
-        // Strict Mode (DeviceAdmin + Accessibility + Battery + Cooldown)
+        // Strict Mode (DeviceAdmin + Accessibility + Battery + Cooldown + Schedules)
         StrictModeCard(
           controller: c,
           onMessage: _toast,
@@ -964,6 +1104,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   ],
                 ),
               ),
+              if (c.isAndroidNativeSupported) ...[
+                const SizedBox(height: 8),
+                _settingRow(
+                  icon: Icons.settings_ethernet_rounded,
+                  title: 'Her Zaman Açık VPN Ayarları',
+                  value: 'Telefon yeniden başlayınca engelleyici otomatik açılsın',
+                  onTap: _handleOpenVpnSettings,
+                ),
+              ],
               const SizedBox(height: 10),
               Text(
                 c.isAndroidNativeSupported
@@ -2115,6 +2264,53 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     ),
                   );
                 }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // About & Privacy
+        GtdCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GtdSectionHeader(
+                title: 'HAKKINDA VE GİZLİLİK',
+                trailing: Text(
+                  c.appVersionLabel,
+                  style: GtdText.mono(
+                    size: 11.5,
+                    color: GtdColors.accent,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Get The Discipline · %100 cihaz içi ve reklamsız disiplin aracı.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: GtdColors.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _settingRow(
+                icon: Icons.verified_user_outlined,
+                title: 'Gizlilik ve Veri Politikası',
+                value: 'Veriler cihazından dışarı çıkmaz · Detayları gör',
+                onTap: _openPrivacySheet,
+              ),
+              const SizedBox(height: 8),
+              _settingRow(
+                icon: Icons.info_outline_rounded,
+                title: 'Sürüm Bilgisini Kopyala',
+                value: 'Get The Discipline ${c.appVersionLabel} · Haduva',
+                onTap: () => _copy(
+                  'Get The Discipline ${c.appVersionLabel}',
+                  'Sürüm bilgisi',
+                ),
+              ),
             ],
           ),
         ),
