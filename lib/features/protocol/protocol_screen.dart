@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../dashboard/widgets/streak_ring.dart';
@@ -16,8 +17,33 @@ class ProtocolScreen extends StatefulWidget {
 
 class _ProtocolScreenState extends State<ProtocolScreen> {
   static const List<int> _defaultPresets = [25, 50, 90];
+  static const List<String> _monthNames = [
+    'Ocak',
+    'Şubat',
+    'Mart',
+    'Nisan',
+    'Mayıs',
+    'Haziran',
+    'Temmuz',
+    'Ağustos',
+    'Eylül',
+    'Ekim',
+    'Kasım',
+    'Aralık',
+  ];
+  static const List<String> _weekDays = [
+    'Pzt',
+    'Sal',
+    'Çar',
+    'Per',
+    'Cum',
+    'Cmt',
+    'Paz',
+  ];
 
   String? _selectedCategory;
+  DateTime _heatmapMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  int? _selectedHeatmapDay;
 
   void _toast(String msg) {
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -417,6 +443,242 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     );
   }
 
+  Color _heatmapColor(int intensity) {
+    switch (intensity) {
+      case 1:
+        return GtdColors.accent.withValues(alpha: 0.22);
+      case 2:
+        return GtdColors.accent.withValues(alpha: 0.45);
+      case 3:
+        return GtdColors.accent.withValues(alpha: 0.72);
+      case 4:
+        return GtdColors.accent;
+      default:
+        return GtdColors.bg;
+    }
+  }
+
+  void _shiftHeatmapMonth(int delta) {
+    setState(() {
+      _heatmapMonth = DateTime(_heatmapMonth.year, _heatmapMonth.month + delta);
+      _selectedHeatmapDay = null;
+    });
+  }
+
+  Widget _buildMonthlyHeatmapCard(GtdController c) {
+    final now = DateTime.now();
+    final isCurrentMonth =
+        _heatmapMonth.year == now.year && _heatmapMonth.month == now.month;
+    final cells = c.monthlyHeatmap(_heatmapMonth.year, _heatmapMonth.month);
+    final activeDaysCount = cells.where((cell) => cell.intensity > 0).length;
+    final firstWeekday =
+        DateTime(_heatmapMonth.year, _heatmapMonth.month, 1).weekday; // 1=Mon
+    final leadingBlanks = firstWeekday - 1;
+    final totalSlots = leadingBlanks + cells.length;
+    final rowCount = (totalSlots / 7).ceil();
+
+    final selectedCell = _selectedHeatmapDay != null &&
+            _selectedHeatmapDay! >= 1 &&
+            _selectedHeatmapDay! <= cells.length
+        ? cells[_selectedHeatmapDay! - 1]
+        : (isCurrentMonth && now.day <= cells.length
+            ? cells[now.day - 1]
+            : null);
+
+    return GtdCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GtdSectionHeader(
+            title: 'AYLIK İNŞA ISI HARİTASI',
+            trailing: Text(
+              '$activeDaysCount aktif gün',
+              style: GtdText.mono(size: 11.5, color: GtdColors.accent),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => _shiftHeatmapMonth(-1),
+                icon: const Icon(
+                  Icons.chevron_left_rounded,
+                  size: 20,
+                  color: GtdColors.textSecondary,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    '${_monthNames[_heatmapMonth.month - 1]} ${_heatmapMonth.year}',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: GtdColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: isCurrentMonth ? null : () => _shiftHeatmapMonth(1),
+                icon: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: isCurrentMonth
+                      ? GtdColors.textMuted.withValues(alpha: 0.35)
+                      : GtdColors.textSecondary,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: _weekDays
+                .map(
+                  (d) => Expanded(
+                    child: Center(
+                      child: Text(
+                        d,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: GtdColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 8),
+          for (int row = 0; row < rowCount; row++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: List.generate(7, (col) {
+                  final slot = row * 7 + col;
+                  final dayIdx = slot - leadingBlanks;
+                  if (dayIdx < 0 || dayIdx >= cells.length) {
+                    return const Expanded(child: SizedBox(height: 30));
+                  }
+                  final cell = cells[dayIdx];
+                  final isToday = isCurrentMonth && cell.date.day == now.day;
+                  final isSelected = selectedCell != null &&
+                      selectedCell.date.day == cell.date.day;
+
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedHeatmapDay = cell.date.day);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _heatmapColor(cell.intensity),
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: isSelected
+                                  ? GtdColors.textPrimary
+                                  : isToday
+                                      ? GtdColors.accent
+                                      : GtdColors.borderSubtle,
+                              width: isSelected ? 1.4 : 0.9,
+                            ),
+                          ),
+                          child: Text(
+                            '${cell.date.day}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: isToday || isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: cell.intensity >= 3
+                                  ? GtdColors.bg
+                                  : GtdColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Text(
+                'Az',
+                style: TextStyle(fontSize: 10.5, color: GtdColors.textMuted),
+              ),
+              const SizedBox(width: 6),
+              for (int level = 0; level <= 4; level++)
+                Container(
+                  width: 12,
+                  height: 12,
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: _heatmapColor(level),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: GtdColors.borderSubtle),
+                  ),
+                ),
+              const SizedBox(width: 2),
+              const Text(
+                'Çok',
+                style: TextStyle(fontSize: 10.5, color: GtdColors.textMuted),
+              ),
+              const Spacer(),
+              if (c.longestHabitStreak > 0)
+                Text(
+                  'En uzun zincir: ${c.longestHabitStreak}g',
+                  style: GtdText.mono(
+                    size: 10.5,
+                    color: GtdColors.textSecondary,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+            ],
+          ),
+          if (selectedCell != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: GtdColors.bg,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: GtdColors.borderSubtle),
+              ),
+              child: Text(
+                '${selectedCell.date.day} ${_monthNames[selectedCell.date.month - 1]}: '
+                '${selectedCell.tasksDone}/${selectedCell.totalTasks} görev · '
+                '${selectedCell.focusMinutes} dk odak',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: GtdColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -690,7 +952,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         ),
         const SizedBox(height: 10),
 
-        // Task list
+        // Task list with habit chains
         GtdCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: tasks.isEmpty
@@ -708,6 +970,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 )
               : Column(
                   children: tasks.map((task) {
+                    final streak = c.taskStreak(task);
+                    final best = c.taskBestStreak(task);
+                    final metaParts = <String>[
+                      task.category,
+                      '+${task.xp} XP',
+                      if (streak > 0) '$streak gün üst üste',
+                      if (best > streak && best > 1) 'En iyi: ${best}g',
+                    ];
                     return InkWell(
                       onTap: () {
                         HapticFeedback.selectionClick();
@@ -759,12 +1029,15 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                           : null,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 3),
                                   Text(
-                                    '${task.category} · +${task.xp} XP',
-                                    style: const TextStyle(
+                                    metaParts.join(' · '),
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: GtdColors.textMuted,
+                                      color: streak > 0
+                                          ? GtdColors.accent
+                                              .withValues(alpha: 0.9)
+                                          : GtdColors.textMuted,
                                     ),
                                   ),
                                 ],
@@ -786,6 +1059,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   }).toList(),
                 ),
         ),
+        const SizedBox(height: 20),
+
+        // Monthly Discipline Heatmap
+        _buildMonthlyHeatmapCard(c),
       ],
     );
   }
