@@ -44,6 +44,12 @@ class GtdVpnService : VpnService() {
                 }
                 if (running.get()) {
                     startForegroundNotification()
+                }
+                return if (running.get()) START_STICKY else START_NOT_STICKY
+            }
+            ACTION_REFRESH_NOTIFICATION -> {
+                if (running.get()) {
+                    startForegroundNotification()
                     return START_STICKY
                 }
                 return START_NOT_STICKY
@@ -154,7 +160,7 @@ class GtdVpnService : VpnService() {
                 description = NativeL10n.t(
                     this@GtdVpnService,
                     "Yerel DNS tabanlı özel site engelleyici durumu",
-                    "Local on-device DNS site blocker status"
+                    "Local DNS-based custom site blocker status"
                 )
                 setShowBadge(false)
             }
@@ -417,6 +423,7 @@ class GtdVpnService : VpnService() {
         const val ACTION_START = "com.example.get_the_discipline.VPN_START"
         const val ACTION_STOP = "com.example.get_the_discipline.VPN_STOP"
         const val ACTION_UPDATE_DOMAINS = "com.example.get_the_discipline.VPN_UPDATE_DOMAINS"
+        const val ACTION_REFRESH_NOTIFICATION = "com.example.get_the_discipline.VPN_REFRESH_NOTIF"
         const val EXTRA_DOMAINS = "domains"
 
         private const val PREFS_NAME = "gtd_native_prefs"
