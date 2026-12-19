@@ -14,7 +14,11 @@ class GtdPanicTileService : TileService() {
         super.onStartListening()
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
-            label = getString(R.string.panic_tile_label)
+            label = NativeL10n.t(
+                this@GtdPanicTileService,
+                "GTD Kriz Modu",
+                "GTD Panic Mode"
+            )
             updateTile()
         }
     }
