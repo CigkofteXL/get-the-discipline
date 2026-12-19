@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/l10n/app_l10n.dart';
+import '../../core/l10n/gtd_l10n.dart';
 import '../../core/theme/app_theme.dart';
 
 class _GuideArticle {
@@ -32,35 +32,21 @@ class _GuideArticle {
   final String actionStepTr;
   final String actionStepEn;
   final IconData icon;
-
-  String get readTime => AppL10n.isEnglish ? readTimeEn : readTimeTr;
-  String get title => AppL10n.isEnglish ? titleEn : titleTr;
-  String get summary => AppL10n.isEnglish ? summaryEn : summaryTr;
-  List<String> get points => AppL10n.isEnglish ? pointsEn : pointsTr;
-  String get actionStep => AppL10n.isEnglish ? actionStepEn : actionStepTr;
 }
 
-const List<String> _kGuideCategoryKeys = [
-  'all',
-  'emergency',
-  'system',
-  'psychology',
-  'habit',
+const List<({String key, String tr, String en})> _kGuideCategories = [
+  (key: 'all', tr: 'Tümü', en: 'All'),
+  (key: 'emergency', tr: 'Acil Durum', en: 'Emergency'),
+  (key: 'system', tr: 'Sistem', en: 'Systems'),
+  (key: 'psychology', tr: 'Psikoloji', en: 'Psychology'),
+  (key: 'habit', tr: 'Alışkanlık', en: 'Habits'),
 ];
 
-String _guideCategoryLabel(String key) {
-  switch (key) {
-    case 'emergency':
-      return AppL10n.t('Acil Durum', 'Emergency');
-    case 'system':
-      return AppL10n.t('Sistem', 'System');
-    case 'psychology':
-      return AppL10n.t('Psikoloji', 'Psychology');
-    case 'habit':
-      return AppL10n.t('Alışkanlık', 'Habits');
-    default:
-      return AppL10n.t('Tümü', 'All');
+String _categoryLabelFor(String key, bool isEn) {
+  for (final c in _kGuideCategories) {
+    if (c.key == key) return isEn ? c.en : c.tr;
   }
+  return key;
 }
 
 const List<_GuideArticle> _kGuideArticles = [
@@ -81,15 +67,15 @@ const List<_GuideArticle> _kGuideArticles = [
       'Dürtüyle tartışmaya girme ("bir kere baksam ne olur?" sorusunu cevaplamaya başladığın an pazarlık kaybetmişsindir). Düşünceyi fark et ve hemen başka bir eyleme geç.',
     ],
     pointsEn: [
-      'When an urge hits, your brain tricks you into thinking the discomfort will never end. In reality, most intense waves subside within 15–20 minutes.',
-      'Do not try to commit to "never again" in that moment. Only commit to: "I am not doing it for the next 20 minutes."',
-      'You cannot beat an urge while lying down with a phone in your hand. Change your physical state: stand up, splash cold water on your face, leave the room.',
-      'Never negotiate with an urge ("what is the harm in just one peek?"). The moment you debate it, you have already lost. Notice the thought and immediately switch to physical action.',
+      'When an urge hits, your brain tricks you into thinking the feeling will never pass. In reality, most intense waves fade within 15–20 minutes.',
+      'Do not try to make grand "never again" vows in that moment. Just commit to not acting for the next 20 minutes.',
+      'You cannot beat an urge lying in bed with your phone in hand. Change your physical state: stand up, splash cold water on your face, leave the room.',
+      'Never negotiate with an urge. The moment you answer "what if I just peek once?", you have already started losing. Notice the thought and switch actions immediately.',
     ],
     actionStepTr:
         'Bir sonraki dürtü anında ekranı kilitle, telefonu masaya bırak ve 10 dakika boyunca başka bir odada bekle.',
     actionStepEn:
-        'The next time an urge strikes, lock your screen, leave your phone on a desk, and spend 10 minutes in another room.',
+        'Next time an urge hits, lock your screen, leave your phone on a desk, and spend 10 minutes in another room.',
     icon: Icons.waves_rounded,
   ),
   _GuideArticle(
@@ -97,11 +83,11 @@ const List<_GuideArticle> _kGuideArticles = [
     readTimeTr: '3 dk',
     readTimeEn: '3 min',
     titleTr: 'İradeye Güvenme, Kaçış Yollarını Kilitle',
-    titleEn: 'Don’t Rely on Willpower — Lock the Escape Routes',
+    titleEn: 'Don\'t Rely on Willpower — Lock the Exits',
     summaryTr:
         'Bağımlılıkta irade gün sonunda biter; seni ayakta tutan şey koyduğun sürtünmedir.',
     summaryEn:
-        'Willpower drains by the end of the day; friction is what keeps you standing.',
+        'Willpower runs low by evening; friction is what actually keeps you clean.',
     pointsTr: [
       'Akşam yorgunken ve zihnin dağınıkken irade kasın en zayıf halindedir. Kararı güçlü olduğun gündüz saatlerinde sistem kurarak ver.',
       'İstenmeyen bir davranışa ulaşmak 3 saniye sürüyorsa (tarayıcı açmak, gizli sekme, VPN uygulaması), eninde sonunda o 3 saniyeye yenilirsin.',
@@ -109,15 +95,15 @@ const List<_GuideArticle> _kGuideArticles = [
       'Kendini "ben iradeli adamım, engellemeye gerek yok" diye test etme. Tetikleyicilere bilerek yaklaşmak güç değil, gereksiz risktir.',
     ],
     pointsEn: [
-      'When you are tired and scattered at night, your willpower is at its lowest. Make the decision during the day by building barriers while your head is clear.',
-      'If reaching an unwanted habit takes 3 seconds (opening a browser, incognito tab, or VPN app), those 3 seconds will eventually win.',
-      'Add friction: unfollow triggering accounts, delete bookmarks, turn on the local site blocker or DNS filter. Stretching access from 3 seconds to 5 minutes kills most urges.',
-      'Do not test yourself by saying "I have strong willpower, I do not need blockers." Walking near triggers on purpose is not strength; it is unnecessary risk.',
+      'Late at night when you are tired, willpower is at its lowest. Make your decisions while you are sharp by building barriers during the day.',
+      'If relapse is 3 seconds away (opening a browser, incognito tab, or VPN), sooner or later those 3 seconds will win.',
+      'Add friction: unfollow triggering accounts, remove bookmarks, turn on the local site blocker or DNS filter. Turning 3 seconds into 5 minutes breaks most urges.',
+      'Stop testing yourself with "I have strong willpower, I don\'t need blockers." Getting close to triggers is unnecessary risk, not strength.',
     ],
     actionStepTr:
         'Ayarlar → Özel Engelleme Listesi bölümüne seni en çok aşağı çeken 3 siteyi hemen ekle ve yerel engelleyiciyi aç.',
     actionStepEn:
-        'Open Settings → Custom Blocklist, add the 3 sites that pull you down most, and switch on the local blocker right now.',
+        'Go to Settings → Custom Blocklist, add the top 3 sites that pull you down, and enable the local blocker now.',
     icon: Icons.lock_outline_rounded,
   ),
   _GuideArticle(
@@ -136,14 +122,14 @@ const List<_GuideArticle> _kGuideArticles = [
       'Yatmadan 30 dakika önce ekranı kapatıp kitap okumak, ertesi günün 3 kısa görevini yazmak veya sadece dinlenmek gece krizlerini yarı yarıya azaltır.',
     ],
     pointsEn: [
-      'Taking your phone to bed with "just 5 minutes" almost never stays 5 minutes. The later you stay up, the faster self-control drops.',
-      'End the alarm excuse: buy a cheap desk clock or charge your phone across the room where you cannot reach it from bed.',
-      'Shutting screens down 30 minutes before sleep to read, write tomorrow’s 3 tasks, or simply unwind cuts late-night crises in half.',
+      'Bringing your phone into bed for "just 5 minutes" almost never stays 5 minutes. As sleep gets delayed, self-control drops sharply.',
+      'Kill the alarm excuse: buy a cheap desk clock or charge your phone across the room where you have to get up to reach it.',
+      'Putting the screen away 30 minutes before bed to read or write tomorrow\'s 3 tasks cuts nighttime urges in half.',
     ],
     actionStepTr:
         'Bu gece şarj aletini yatağın başından söküp kalkmadan ulaşamayacağın bir yere taşı.',
     actionStepEn:
-        'Tonight, unplug your charger next to your bed and move it somewhere you have to stand up to reach.',
+        'Tonight, unplug your charger from beside your bed and move it somewhere you cannot reach without standing up.',
     icon: Icons.bedtime_outlined,
   ),
   _GuideArticle(
@@ -151,11 +137,11 @@ const List<_GuideArticle> _kGuideArticles = [
     readTimeTr: '3 dk',
     readTimeEn: '3 min',
     titleTr: 'Bozduktan Sonra "Nasılsa Gitti" Tuzağı',
-    titleEn: 'Avoiding the "What-the-Hell" Binge Trap',
+    titleEn: 'The "I Already Messed Up" Trap',
     summaryTr:
         'Tek bir hata serini bitirir ama asıl zararı ardından gelen pes etme döngüsü verir.',
     summaryEn:
-        'One slip ends a streak, but the real damage comes from the binge that follows.',
+        'A single slip resets the counter, but the real damage comes from the binge that follows.',
     pointsTr: [
       'İnsanların çoğu tek bir kaymadan sonra "nasılsa sıfırlandı, yarın/pazartesi baştan başlarım" deyip günlerce üst üste aynı hatayı tekrarlar.',
       'Bir merdivenden tek basamak düştüğünde "nasılsa düştüm" deyip kendini en aşağıya yuvarlamazsın; ayağa kalkıp devam edersin.',
@@ -163,15 +149,15 @@ const List<_GuideArticle> _kGuideArticles = [
       'Hemen soğukkanlı analiz yap: Saat kaçtı? Ne hissediyordun? Hangi uygulama/site tetikledi? Bir dahaki sefere o adımı nasıl kapatacaksın?',
     ],
     pointsEn: [
-      'After a single slip, many people think "the streak is gone anyway, I will restart Monday" and repeat the mistake for days.',
-      'If you trip on one step of a staircase, you do not throw yourself down the rest of the stairs. You stand up and keep climbing.',
-      'Shame and self-hatred do not fix the habit; they create emotional pain that pushes your brain right back into the same escape.',
-      'Run a calm post-mortem immediately: What time was it? What were you feeling? Which app or site opened the door? How will you block that step next time?',
+      'After one slip, most people say "my streak is gone anyway, I\'ll restart Monday" and spiral for days.',
+      'If you trip on one step of a staircase, you do not throw yourself down the rest of the stairs — you stand up and keep climbing.',
+      'Shame and self-hatred do not fix you; they create pain that drives your brain right back to the habit to numb it.',
+      'Run a calm post-mortem: What time was it? What were you feeling? Which app or site triggered it? How will you block that path next time?',
     ],
     actionStepTr:
         'Bozulma yaşarsan aynı dakika sıfırlama kaydını dürüstçe gir, tek bir sebep not et ve günü daha fazla uzatmadan toparlan.',
     actionStepEn:
-        'If a slip happens, log the reset honestly right away, write one clear lesson, and recover immediately without extending the damage.',
+        'If you slip, log it honestly right away, write one concrete trigger note, and stop the spiral on the spot.',
     icon: Icons.restart_alt_rounded,
   ),
   _GuideArticle(
@@ -179,11 +165,11 @@ const List<_GuideArticle> _kGuideArticles = [
     readTimeTr: '2 dk',
     readTimeEn: '2 min',
     titleTr: 'HALT Kontrolü: Aç, Kızgın, Yalnız, Yorgun',
-    titleEn: 'HALT Check: Hungry, Angry, Lonely, Tired',
+    titleEn: 'The HALT Check: Hungry, Angry, Lonely, Tired',
     summaryTr:
         'Çoğu zaman istediğin şey o alışkanlık değil; bastırmaya çalıştığın başka bir histir.',
     summaryEn:
-        'Most of the time you do not want the habit — you want relief from an underlying state.',
+        'Most of the time you do not actually want the habit — you are trying to escape an underlying state.',
     pointsTr: [
       'Dürtü geldiğinde kendine 4 kısa soru sor: Aç mıyım? Kızgın/stresli miyim? Yalnız mıyım? Yorgun muyum?',
       'Beyin bu 4 temel ihtiyacı çözmek yerine en hızlı ve ucuz dopamin kaynağına yönelmeyi öğrenmiştir.',
@@ -191,15 +177,15 @@ const List<_GuideArticle> _kGuideArticles = [
       'Asıl ihtiyacı fark edip doğrudan onu karşıladığında dürtünün gücü hızla düşer.',
     ],
     pointsEn: [
-      'When a craving hits, ask four quick questions: Am I Hungry? Angry/stressed? Lonely? Tired?',
-      'Your brain learned to reach for cheap dopamine instead of solving those four basic needs.',
-      'If you are tired, the cure is sleep — not a screen. If stressed, walk, train, or write the problem down. If lonely, call a friend or step into a shared room.',
-      'Once you name and address the real need, the urge loses most of its grip.',
+      'When an urge strikes, ask four quick questions: Am I Hungry? Angry/stressed? Lonely? Tired?',
+      'Your brain has learned to reach for cheap dopamine instead of addressing those four basic needs.',
+      'If you are tired, the cure is sleep, not a screen. If stressed, walk, train, or write the problem down. If lonely, call a friend or sit with family.',
+      'Once you meet the real need directly, the urge loses most of its pull.',
     ],
     actionStepTr:
         'Akşamları zorlandığında önce "şu an hangisiyim: aç, stresli, yalnız, yorgun?" diye kendine sor.',
     actionStepEn:
-        'Tonight, before reacting to any craving, ask yourself: "Which one am I right now — hungry, stressed, lonely, or tired?"',
+        'Whenever evenings feel heavy, pause and ask: "Which one am I right now — hungry, stressed, lonely, or tired?"',
     icon: Icons.psychology_outlined,
   ),
   _GuideArticle(
@@ -207,11 +193,11 @@ const List<_GuideArticle> _kGuideArticles = [
     readTimeTr: '3 dk',
     readTimeEn: '3 min',
     titleTr: 'Boşluğu Doldurmak: Yerine Ne Koyacaksın?',
-    titleEn: 'Filling the Void: What Will Replace It?',
+    titleEn: 'Fill the Void: What Replaces the Habit?',
     summaryTr:
         'Kötü bir alışkanlığı sadece kesip yerine boşluk bırakırsan eski alışkanlık geri döner.',
     summaryEn:
-        'If you cut a bad habit and leave empty space behind, the old habit walks right back in.',
+        'If you cut a bad habit and leave empty space behind, the old habit will walk right back in.',
     pointsTr: [
       'Günde 1–2 saatini alan bir alışkanlığı bıraktığında elinde büyük bir boşluk ve huzursuzluk kalır. Bu normaldir, beynin yeni dengeye alışıyor.',
       'Sadece "yapmayacağım" hedefi yetmez; "o saatte şunu yapacağım" planı gerekir.',
@@ -219,15 +205,15 @@ const List<_GuideArticle> _kGuideArticles = [
       'İlk hafta mükemmellik bekleme. Her gün tamamlanabilir 3–4 küçük görev belirleyip düzenli tik atmak, ağır bir program yapıp 2. gün bırakmaktan kat kat iyidir.',
     ],
     pointsEn: [
-      'Quitting a habit that consumed 1–2 hours a day leaves an uncomfortable void. That restlessness is normal — your brain is recalibrating.',
-      '"I will not do X" is not enough. You need "at that hour, I will do Y."',
-      'Physical output (training, push-ups, brisk walks), deep mental focus (studying, coding, reading), and real social contact are the strongest replacements.',
-      'Do not aim for perfection in week one. Completing 3–4 realistic daily tasks consistently beats designing an extreme routine and quitting on day two.',
+      'Dropping a habit that took 1–2 hours a day leaves restless empty time. That is normal — your brain is recalibrating.',
+      'A "don\'t do X" goal is not enough; you need a clear "at that hour I will do Y" plan.',
+      'Physical effort (training, push-ups, brisk walks), deep focus (study, coding, reading), and real social contact are the strongest replacements.',
+      'Do not chase perfection in week one. Completing 3–4 realistic daily tasks beats burning out on day two of an extreme schedule.',
     ],
     actionStepTr:
         'Görevler sekmesinde her gün kesinlikle yapabileceğin en fazla 4 temel görev belirle; fazlasını temizle.',
     actionStepEn:
-        'In the Tasks tab, keep at most 4 core daily tasks you can realistically finish every single day, and trim the rest.',
+        'In the Tasks tab, keep up to 4 core daily tasks you can realistically complete every single day.',
     icon: Icons.track_changes_rounded,
   ),
   _GuideArticle(
@@ -235,11 +221,11 @@ const List<_GuideArticle> _kGuideArticles = [
     readTimeTr: '2 dk',
     readTimeEn: '2 min',
     titleTr: 'Sosyal Medya ve Sonsuz Kaydırmayı Kesme',
-    titleEn: 'Breaking Endless Scrolling & Short-Form Feeds',
+    titleEn: 'Breaking Endless Scrolling and Short-Form Feeds',
     summaryTr:
         'Kısa videolar sadece vakit çalmaz; dikkatini dağıtıp diğer bağımlılıkları da tetikler.',
     summaryEn:
-        'Short-form feeds do not just steal time — they shred focus and trigger other relapses.',
+        'Short-form feeds do not just steal time; they fracture focus and trigger other bad habits.',
     pointsTr: [
       'Reels, Shorts ve TikTok gibi kısa dikey video akışları, saniyeler içinde yüksek uyarım vererek beyni sürekli yenilik aramaya alıştırır.',
       'Masum başlayan bir kaydırma seansı, algoritma yüzünden dakikalar içinde tetikleyici içeriklere kayabilir.',
@@ -247,33 +233,47 @@ const List<_GuideArticle> _kGuideArticles = [
       'Çok vakit yiyen uygulamaları ana ekrandan kaldırıp tarayıcıdan kullanmak veya yerel site engelleyici listesine eklemek refleksif açılışları büyük ölçüde keser.',
     ],
     pointsEn: [
-      'Reels, Shorts, and TikTok deliver rapid stimulation every few seconds, training your brain to crave constant novelty.',
-      'An innocent scrolling session can slide into triggering content within minutes thanks to recommendation algorithms.',
-      'Turn off all non-essential notifications; open your phone only when you decide to, not when it summons you.',
-      'Removing time-sink apps from your home screen or blocking them with Scheduled Strict Mode breaks the automatic muscle-memory tap.',
+      'Reels, Shorts, and TikTok deliver rapid hits of novelty that wire your brain for constant stimulation.',
+      'An innocent scrolling session can drift into triggering content within minutes thanks to recommendation feeds.',
+      'Turn off non-essential notifications so you open your phone by choice, not on command.',
+      'Remove time-sink apps from your home screen or add them to your blocker list to stop reflexive opening.',
     ],
     actionStepTr:
         'Ana ekranında refleksle bastığın en dikkat dağıtıcı 2 uygulamayı sil veya gizli bir klasöre taşı.',
     actionStepEn:
-        'Delete or move the 2 most distracting apps you tap on autopilot off your home screen right now.',
+        'Remove the 2 most distracting apps from your home screen or hide them inside a deep folder today.',
     icon: Icons.phonelink_erase_rounded,
   ),
 ];
 
 class GuideScreen extends StatefulWidget {
-  const GuideScreen({super.key});
+  const GuideScreen({super.key, this.isEnglish = false});
+
+  final bool isEnglish;
 
   @override
   State<GuideScreen> createState() => _GuideScreenState();
 }
 
 class _GuideArticleSheet extends StatelessWidget {
-  const _GuideArticleSheet({required this.article});
+  const _GuideArticleSheet({
+    required this.article,
+    required this.isEnglish,
+  });
 
   final _GuideArticle article;
+  final bool isEnglish;
 
   @override
   Widget build(BuildContext context) {
+    final l = GtdL10n(isEn: isEnglish);
+    final category = _categoryLabelFor(article.categoryKey, isEnglish);
+    final readTime = isEnglish ? article.readTimeEn : article.readTimeTr;
+    final title = isEnglish ? article.titleEn : article.titleTr;
+    final summary = isEnglish ? article.summaryEn : article.summaryTr;
+    final points = isEnglish ? article.pointsEn : article.pointsTr;
+    final actionStep = isEnglish ? article.actionStepEn : article.actionStepTr;
+
     return DraggableScrollableSheet(
       initialChildSize: 0.82,
       minChildSize: 0.5,
@@ -308,7 +308,7 @@ class _GuideArticleSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      _guideCategoryLabel(article.categoryKey).toUpperCase(),
+                      category.toUpperCase(),
                       style: GtdText.label(
                         size: 9.5,
                         color: GtdColors.accent,
@@ -318,10 +318,7 @@ class _GuideArticleSheet extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    AppL10n.t(
-                      '${article.readTime} okuma',
-                      '${article.readTime} read',
-                    ),
+                    l.t('$readTime okuma', '$readTime read'),
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: GtdColors.textMuted,
@@ -341,7 +338,7 @@ class _GuideArticleSheet extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                article.title,
+                title,
                 style: GtdText.display(
                   size: 22,
                   letterSpacing: -0.5,
@@ -350,7 +347,7 @@ class _GuideArticleSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                article.summary,
+                summary,
                 style: const TextStyle(
                   fontSize: 13.5,
                   color: GtdColors.textSecondary,
@@ -364,7 +361,7 @@ class _GuideArticleSheet extends StatelessWidget {
                 child: ListView(
                   controller: scrollController,
                   children: [
-                    ...article.points.map((point) {
+                    ...points.map((point) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: Row(
@@ -408,7 +405,7 @@ class _GuideArticleSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppL10n.t('BUGÜN UYGULA', 'APPLY TODAY'),
+                            l.t('BUGÜN UYGULA', 'APPLY TODAY'),
                             style: GtdText.label(
                               size: 10,
                               color: GtdColors.accent,
@@ -417,7 +414,7 @@ class _GuideArticleSheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            article.actionStep,
+                            actionStep,
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -453,12 +450,17 @@ class _GuideScreenState extends State<GuideScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         side: BorderSide(color: GtdColors.borderStrong),
       ),
-      builder: (_) => _GuideArticleSheet(article: article),
+      builder: (_) => _GuideArticleSheet(
+        article: article,
+        isEnglish: widget.isEnglish,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isEn = widget.isEnglish;
+    final l = GtdL10n(isEn: isEn);
     final visible = _selectedCategoryKey == 'all'
         ? _kGuideArticles
         : _kGuideArticles
@@ -469,13 +471,13 @@ class _GuideScreenState extends State<GuideScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
       children: [
         GtdSectionHeader(
-          title: AppL10n.t('REHBER · ÇEVRİMDIŞI', 'GUIDE · OFFLINE'),
+          title: l.t('REHBER · ÇEVRİMDIŞI', 'GUIDE · OFFLINE'),
         ),
         const SizedBox(height: 6),
         Text(
-          AppL10n.t(
+          l.t(
             'Laf kalabalığı olmadan, dürtü anında ve günlük düzende işe yarayan kısa notlar.',
-            'No fluff — short, practical playbooks for urges and daily discipline.',
+            'No fluff — short, practical notes for urges and daily discipline.',
           ),
           style: const TextStyle(
             fontSize: 13,
@@ -487,14 +489,14 @@ class _GuideScreenState extends State<GuideScreen> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: _kGuideCategoryKeys.map((catKey) {
-              final selected = _selectedCategoryKey == catKey;
+            children: _kGuideCategories.map((cat) {
+              final selected = _selectedCategoryKey == cat.key;
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: GestureDetector(
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    setState(() => _selectedCategoryKey = catKey);
+                    setState(() => _selectedCategoryKey = cat.key);
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
@@ -513,7 +515,7 @@ class _GuideScreenState extends State<GuideScreen> {
                       ),
                     ),
                     child: Text(
-                      _guideCategoryLabel(catKey),
+                      isEn ? cat.en : cat.tr,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -529,6 +531,11 @@ class _GuideScreenState extends State<GuideScreen> {
         ),
         const SizedBox(height: 16),
         ...visible.map((article) {
+          final category = _categoryLabelFor(article.categoryKey, isEn);
+          final readTime = isEn ? article.readTimeEn : article.readTimeTr;
+          final title = isEn ? article.titleEn : article.titleTr;
+          final summary = isEn ? article.summaryEn : article.summaryTr;
+
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: InkWell(
@@ -563,8 +570,7 @@ class _GuideScreenState extends State<GuideScreen> {
                           Row(
                             children: [
                               Text(
-                                _guideCategoryLabel(article.categoryKey)
-                                    .toUpperCase(),
+                                category.toUpperCase(),
                                 style: GtdText.label(
                                   size: 9.5,
                                   color: GtdColors.accent,
@@ -573,7 +579,7 @@ class _GuideScreenState extends State<GuideScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '· ${article.readTime}',
+                                '· $readTime',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: GtdColors.textMuted,
@@ -583,7 +589,7 @@ class _GuideScreenState extends State<GuideScreen> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            article.title,
+                            title,
                             style: const TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
@@ -593,7 +599,7 @@ class _GuideScreenState extends State<GuideScreen> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            article.summary,
+                            summary,
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: GtdColors.textSecondary,
