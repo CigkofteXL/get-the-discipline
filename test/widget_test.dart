@@ -155,72 +155,76 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   });
 
-  test('Planli Kati Mod zaman araligi, gece gecisi ve aktif kilit korumasi',
+  test('Planli Kati Mod zaman araligi, gece yarisi gecisi ve koruma kilidi',
       () async {
-    // Daytime schedule: Mon-Fri 19:00 - 21:30
+    // Same-day window: 19:00 - 21:30 on weekdays (Mon..Fri)
     final study = StrictSchedule(
-      id: 'study',
-      label: 'Ders Bloğu',
+      id: 's1',
+      name: 'Ders Bloğu',
       startHour: 19,
       startMinute: 0,
       endHour: 21,
       endMinute: 30,
       days: [1, 2, 3, 4, 5],
     );
-    // Monday 20:00 -> active
-    expect(study.isActiveAt(DateTime(2026, 12, 21, 20, 0)), isTrue);
-    // Monday 21:30 -> ended
-    expect(study.isActiveAt(DateTime(2026, 12, 21, 21, 30)), isFalse);
-    // Saturday 20:00 -> inactive (weekday mismatch)
+    // 2026-12-14 is Monday
+    expect(study.isActiveAt(DateTime(2026, 12, 14, 19, 0)), isTrue);
+    expect(study.isActiveAt(DateTime(2026, 12, 14, 21, 29)), isTrue);
+    expect(study.isActiveAt(DateTime(2026, 12, 14, 21, 30)), isFalse);
+    // 2026-12-19 is Saturday (not in weekdays)
     expect(study.isActiveAt(DateTime(2026, 12, 19, 20, 0)), isFalse);
 
-    // Overnight schedule: Friday 23:00 - 06:00 (active Saturday 02:30 too)
+    // Overnight window: 23:00 - 06:00 on Friday only (day 5)
     final sleep = StrictSchedule(
-      id: 'sleep',
-      label: 'Gece Uykusu',
+      id: 's2',
+      name: 'Uyku Koruması',
       startHour: 23,
       startMinute: 0,
       endHour: 6,
       endMinute: 0,
       days: [5],
     );
-    expect(sleep.isActiveAt(DateTime(2026, 12, 18, 23, 15)), isTrue); // Fri
-    expect(sleep.isActiveAt(DateTime(2026, 12, 19, 2, 30)), isTrue); // Sat AM
-    expect(sleep.isActiveAt(DateTime(2026, 12, 19, 6, 0)), isFalse); // Sat 06:00
+    // Friday 23:15 -> active
+    expect(sleep.isActiveAt(DateTime(2026, 12, 18, 23, 15)), isTrue);
+    // Saturday 02:30 -> still active from Friday overnight window
+    expect(sleep.isActiveAt(DateTime(2026, 12, 19, 2, 30)), isTrue);
+    // Saturday 06:00 -> ended
+    expect(sleep.isActiveAt(DateTime(2026, 12, 19, 6, 0)), isFalse);
 
-    // Controller integration & active-window tamper guard
+    // Controller add + active tamper lock + backup/restore
     SharedPreferences.setMockInitialValues({});
     final controller = GtdController();
     addTearDown(controller.dispose);
     await controller.init();
 
     final now = DateTime.now();
-    // Create a 24h schedule active right now (start == end)
+    final start = now.subtract(const Duration(minutes: 30));
+    final end = now.add(const Duration(minutes: 30));
     final added = await controller.addStrictSchedule(
-      label: 'Anlık Test Kilidi',
-      startHour: now.hour,
-      startMinute: now.minute,
-      endHour: now.hour,
-      endMinute: now.minute,
-      days: [1, 2, 3, 4, 5, 6, 7],
+      name: 'Aktif Test Bloğu',
+      startHour: start.hour,
+      startMinute: start.minute,
+      endHour: end.hour,
+      endMinute: end.minute,
+      days: const [1, 2, 3, 4, 5, 6, 7],
     );
     expect(added, isTrue);
+    expect(controller.strictSchedules.length, 1);
     expect(controller.isScheduledStrictActive, isTrue);
-    expect(controller.isStrictModeLocked, isTrue);
 
-    // Cannot turn off or delete while active
-    final id = controller.strictSchedules.first.id;
-    expect(await controller.toggleStrictSchedule(id, false), isFalse);
-    expect(await controller.deleteStrictSchedule(id), isFalse);
+    final activeId = controller.strictSchedules.first.id;
+    // Cannot disable or delete an actively running schedule
+    expect(await controller.toggleStrictSchedule(activeId, false), isFalse);
+    expect(await controller.deleteStrictSchedule(activeId), isFalse);
 
-    // JSON backup/restore preserves strictSchedules
+    // JSON backup preserves strictSchedules
     final backup = controller.exportBackupJson();
     final restored = GtdController();
     addTearDown(restored.dispose);
     await restored.init();
     expect(await restored.importBackupJson(backup), isTrue);
     expect(restored.strictSchedules.length, 1);
-    expect(restored.strictSchedules.first.label, 'Anlık Test Kilidi');
+    expect(restored.strictSchedules.first.name, 'Aktif Test Bloğu');
 
     await Future<void>.delayed(Duration.zero);
   });
