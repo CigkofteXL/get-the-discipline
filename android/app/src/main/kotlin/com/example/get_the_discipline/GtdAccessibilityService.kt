@@ -90,15 +90,17 @@ class GtdAccessibilityService : AccessibilityService() {
 
         val normalized = normalizeText(combined.toString())
 
-        // Prevent changing system clock while an unlock countdown is running
-        if (StrictModeManager.isUnlockCountdownActive(this)) {
+        // Prevent changing system clock while an unlock countdown or schedule is active
+        if (StrictModeManager.isUnlockCountdownActive(this) ||
+            StrictModeManager.isScheduleActiveNow(this)
+        ) {
             val isDateTimeClass = className.contains("datetime") ||
                 className.contains("dateandtime")
             val isDateTimeText = DATE_TIME_KEYWORDS.any { normalized.contains(it) }
             if (isDateTimeClass || isDateTimeText) {
                 blockTamper(
                     now,
-                    buildLockedMessage("Soğuma süresi aktifken tarih ve saat değiştirilemez.")
+                    buildLockedMessage("Kilit aktifken tarih ve saat değiştirilemez.")
                 )
                 return
             }
@@ -126,11 +128,16 @@ class GtdAccessibilityService : AccessibilityService() {
 
     private fun buildLockedMessage(prefix: String): String {
         val remaining = StrictModeManager.formatRemainingTurkish(this)
-        return if (remaining.isNotEmpty()) {
-            "$prefix Açılmaya $remaining kaldı."
-        } else {
-            "$prefix Kapatmak için uygulamadan soğuma süresini başlat."
+        if (remaining.isNotEmpty()) {
+            return "$prefix Açılmaya $remaining kaldı."
         }
+        if (!StrictModeManager.isManualLocked(this)) {
+            val activeSchedule = StrictModeManager.getActiveSchedule(this)
+            if (activeSchedule != null) {
+                return "$prefix Planlı kilit (${activeSchedule.label} · ${activeSchedule.endFormatted}'a kadar)."
+            }
+        }
+        return "$prefix Kapatmak için uygulamadan soğuma süresini başlat."
     }
 
     private fun showRateLimitedToast(now: Long, message: String) {
