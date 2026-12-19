@@ -76,7 +76,10 @@ void main() {
     final backup = controller.exportBackupJson();
     controller.setLanguageCode('en');
     expect(controller.languageCode, 'en');
-    expect(await controller.importBackupJson(backup), isTrue);
+    final restored = await tester.runAsync(
+      () => controller.importBackupJson(backup),
+    );
+    expect(restored, isTrue);
     expect(controller.languageCode, 'tr');
   });
 
