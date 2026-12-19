@@ -116,6 +116,11 @@ object ReminderScheduler {
     private fun scheduleFromJson(context: Context, jsonStr: String) {
         try {
             val arr = JSONArray(jsonStr)
+            val fallbackBody = NativeL10n.t(
+                context,
+                "Günlük kontrolünü unutma.",
+                "Don't forget your daily check-in."
+            )
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 val id = obj.optInt("id", -1)
@@ -126,7 +131,7 @@ object ReminderScheduler {
                     continue
                 }
                 val title = obj.optString("title", "Get The Discipline")
-                val body = obj.optString("body", "Günlük kontrolünü unutma.")
+                val body = obj.optString("body", fallbackBody)
                 val hour = obj.optInt("hour", 21).coerceIn(0, 23)
                 val minute = obj.optInt("minute", 0).coerceIn(0, 59)
                 scheduleSingle(context, id, title, body, hour, minute, forceTomorrow = false)
@@ -217,10 +222,14 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Hatırlatıcılar",
+                NativeL10n.t(context, "Hatırlatıcılar", "Reminders"),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Sabah, riskli saat, akşam ve odak bitiş bildirimleri"
+                description = NativeL10n.t(
+                    context,
+                    "Sabah, riskli saat, akşam ve odak bitiş bildirimleri",
+                    "Morning, high-risk hour, evening, and focus completion alerts"
+                )
             }
             manager.createNotificationChannel(channel)
         }
