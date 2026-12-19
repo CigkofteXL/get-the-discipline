@@ -90,4 +90,53 @@ void main() {
     // Flush any pending fire-and-forget microtasks before teardown.
     await Future<void>.delayed(Duration.zero);
   });
+
+  test('Insa Paketi: aliskanlik zinciri, aylik isi haritasi ve haftalik skor',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = GtdController();
+    addTearDown(controller.dispose);
+
+    await controller.init();
+
+    final firstTask = controller.tasks.first;
+    expect(controller.taskStreak(firstTask), 0);
+
+    // Complete task today -> streak becomes 1
+    controller.toggleTask(firstTask.id);
+    expect(firstTask.isDone, isTrue);
+    expect(controller.taskStreak(firstTask), 1);
+    expect(controller.taskBestStreak(firstTask), 1);
+    expect(controller.longestHabitStreak, 1);
+
+    // Complete a 50-minute focus session and mark today clean
+    controller.setFocusPreset(50);
+    controller.completeFocusSession();
+    controller.setDayStatus(DateTime.now(), DayStatus.clean);
+
+    final score = controller.weeklyDisciplineScore;
+    expect(score.totalScore, greaterThan(0));
+    expect(score.totalScore, lessThanOrEqualTo(100));
+    expect(score.weeklyTasksCompleted, greaterThanOrEqualTo(1));
+    expect(score.weeklyFocusMinutes, greaterThanOrEqualTo(50));
+    expect(score.weeklyCleanDays, greaterThanOrEqualTo(1));
+
+    // Monthly heatmap reflects today's activity
+    final now = DateTime.now();
+    final heatmap = controller.monthlyHeatmap(now.year, now.month);
+    final todayCell = heatmap[now.day - 1];
+    expect(todayCell.tasksDone, greaterThanOrEqualTo(1));
+    expect(todayCell.focusMinutes, greaterThanOrEqualTo(50));
+    expect(todayCell.intensity, greaterThan(0));
+
+    // Habit chain & focus history survive JSON backup/restore
+    final backup = controller.exportBackupJson();
+    final imported = await controller.importBackupJson(backup);
+    expect(imported, isTrue);
+    expect(controller.longestHabitStreak, greaterThanOrEqualTo(1));
+    expect(controller.weeklyDisciplineScore.weeklyFocusMinutes,
+        greaterThanOrEqualTo(50));
+
+    await Future<void>.delayed(Duration.zero);
+  });
 }
