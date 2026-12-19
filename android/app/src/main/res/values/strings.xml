@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="device_admin_label">Get The Discipline Kaldırma Koruması</string>
-    <string name="device_admin_description">Katı Mod açıkken uygulamanın dürtü anında tek dokunuşla kaldırılmasını engeller. Android ve Xiaomi cihazların uygulamayı yönetici listesinde göstermesi için yalnızca Ekranı kilitle izni tanımlanır; uygulama cihazı sıfırlamaz, şifreni değiştirmez veya kişisel verilerine erişmez.</string>
-    <string name="accessibility_service_label">Get The Discipline Katı Mod</string>
-    <string name="accessibility_service_description">Yalnızca Katı Mod açıkken seçtiğin kaçış uygulamalarının açılmasını ve soğuma süresi bitmeden uygulamanın kaldırılmasını veya izinlerinin kapatılmasını engellemek için kullanılır. Hiçbir veri toplanmaz veya dışarı gönderilmez.</string>
-    <string name="panic_tile_label">GTD Kriz Modu</string>
+    <string name="device_admin_label">Get The Discipline Uninstall Protection</string>
+    <string name="device_admin_description">Prevents one-tap uninstall during urges while Strict Mode is active. Only the lock-screen policy is declared so Android and Xiaomi devices list the app under Device Admin; the app never wipes your device, changes your password, or accesses personal data.</string>
+    <string name="accessibility_service_label">Get The Discipline Strict Mode</string>
+    <string name="accessibility_service_description">Used only while Strict Mode or Scheduled Lock is active to block your selected escape apps and prevent uninstalling or disabling permissions before the lock ends. No data is ever collected or sent off-device.</string>
+    <string name="panic_tile_label">GTD Panic Mode</string>
 </resources>
