@@ -39,7 +39,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 ReminderScheduler.showNotification(
                     context = context,
                     id = 1998,
-                    title = NativeL10n.t(context, "Odak tamamlandı", "Focus session complete"),
+                    title = NativeL10n.t(context, "Odak tamamlandı", "Focus complete"),
                     body = NativeL10n.t(
                         context,
                         "$mins dakikalık odak bloğunu tamamladın.",
