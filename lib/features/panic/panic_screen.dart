@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -41,7 +42,12 @@ class _PanicScreenState extends State<PanicScreen> {
       ...widget.reasons.where((r) => r.trim() != widget.manifesto.trim()),
     ];
     if (items.isEmpty) {
-      return ['Anlık dürtü geçicidir, pişmanlık kalıcı.'];
+      return [
+        AppL10n.t(
+          'Anlık dürtü geçicidir, pişmanlık kalıcı.',
+          'The urge is temporary, regret lasts.',
+        ),
+      ];
     }
     return items;
   }
@@ -50,11 +56,11 @@ class _PanicScreenState extends State<PanicScreen> {
   void initState() {
     super.initState();
     final cleaned = widget.actions
-        .map((a) => a.trim())
+        .map((a) => AppL10n.translateDefaultText(a.trim()))
         .where((a) => a.isNotEmpty)
         .toList();
     _resolvedActions = cleaned.isEmpty
-        ? List<String>.from(kDefaultPanicActions)
+        ? kDefaultPanicActions.map(AppL10n.translateDefaultText).toList()
         : cleaned;
     _completedActions = List<bool>.filled(_resolvedActions.length, false);
 
@@ -81,10 +87,10 @@ class _PanicScreenState extends State<PanicScreen> {
   }
 
   String get _phaseLabel {
-    if (_cycleTick < 4) return 'NEFES AL';
-    if (_cycleTick < 8) return 'TUT';
-    if (_cycleTick < 12) return 'YAVAŞÇA VER';
-    return 'BEKLE';
+    if (_cycleTick < 4) return AppL10n.t('NEFES AL', 'INHALE');
+    if (_cycleTick < 8) return AppL10n.t('TUT', 'HOLD');
+    if (_cycleTick < 12) return AppL10n.t('YAVAŞÇA VER', 'EXHALE');
+    return AppL10n.t('BEKLE', 'HOLD');
   }
 
   double get _orbSize => _cycleTick < 8 ? 168 : 112;
@@ -96,13 +102,16 @@ class _PanicScreenState extends State<PanicScreen> {
     final reminders = _allReminders;
     final activeReminder = reminders[_reasonIndex % reminders.length];
     final buttonText = widget.canRecordUrge
-        ? 'DÜRTÜYÜ YENDİM (+25 XP)'
-        : 'KRİZDEN ÇIK (${widget.cooldownMinutesLeft} DK BEKLEME)';
+        ? AppL10n.t('DÜRTÜYÜ YENDİM (+25 XP)', 'I CONQUERED THE URGE (+25 XP)')
+        : AppL10n.t(
+            'KRİZDEN ÇIK (${widget.cooldownMinutesLeft} DK BEKLEME)',
+            'EXIT PANIC MODE (${widget.cooldownMinutesLeft}M COOLDOWN)',
+          );
 
     return Scaffold(
       backgroundColor: GtdColors.bg,
       appBar: AppBar(
-        title: const Text('KRİZ MODU'),
+        title: Text(AppL10n.t('KRİZ MODU', 'PANIC MODE')),
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           onPressed: () => _finish(false),
@@ -141,10 +150,13 @@ class _PanicScreenState extends State<PanicScreen> {
                   children: [
                     Column(
                       children: [
-                        const Text(
-                          'ANLIK DÜRTÜ GEÇİCİDİR, PİŞMANLIK KALICI.',
+                        Text(
+                          AppL10n.t(
+                            'ANLIK DÜRTÜ GEÇİCİDİR, PİŞMANLIK KALICI.',
+                            'THE URGE IS TEMPORARY. REGRET LASTS.',
+                          ),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.6,
@@ -198,9 +210,12 @@ class _PanicScreenState extends State<PanicScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          '4-4-4-4 Kutu Nefes ile nabzını düşür.',
-                          style: TextStyle(
+                        Text(
+                          AppL10n.t(
+                            '4-4-4-4 Kutu Nefes ile nabzını düşür.',
+                            'Lower your heart rate with 4-4-4-4 box breathing.',
+                          ),
+                          style: const TextStyle(
                             fontSize: 12,
                             color: GtdColors.textMuted,
                           ),
@@ -222,10 +237,10 @@ class _PanicScreenState extends State<PanicScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             GtdSectionHeader(
-                              title: 'NEDEN BAŞLADIN?',
+                              title: AppL10n.t('NEDEN BAŞLADIN?', 'WHY YOU STARTED'),
                               trailing: reminders.length > 1
                                   ? Text(
-                                      '${_reasonIndex + 1}/${reminders.length} · Değiştir',
+                                      '${_reasonIndex + 1}/${reminders.length} · ${AppL10n.t('Değiştir', 'Next')}',
                                       style: const TextStyle(
                                         fontSize: 11,
                                         color: GtdColors.textMuted,
@@ -252,7 +267,9 @@ class _PanicScreenState extends State<PanicScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const GtdSectionHeader(title: 'ŞİMDİ UYGULA'),
+                    GtdSectionHeader(
+                      title: AppL10n.t('ŞİMDİ UYGULA', 'ACT NOW'),
+                    ),
                     const SizedBox(height: 10),
                     ...List.generate(_resolvedActions.length, (i) {
                       final done = _completedActions[i];
