@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/addiction_switcher.dart';
@@ -47,7 +48,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
   void _copy(String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
     HapticFeedback.lightImpact();
-    _toast('$label panoya kopyalandı.');
+    _toast(
+      AppL10n.t('$label panoya kopyalandı.', '$label copied to clipboard.'),
+    );
   }
 
   void _addDomain() {
@@ -56,7 +59,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
     widget.controller.addBlockedDomain(raw);
     _domainController.clear();
     if (widget.controller.vpnRunning) {
-      _toast('Site eklendi ve yerel engelleyici güncellendi.');
+      _toast(
+        AppL10n.t(
+          'Site eklendi ve yerel engelleyici güncellendi.',
+          'Site added and local blocker updated.',
+        ),
+      );
     }
   }
 
@@ -64,16 +72,31 @@ class _ShieldScreenState extends State<ShieldScreen> {
     HapticFeedback.selectionClick();
     final added = widget.controller.addDomainPack(pack.domains);
     if (added == 0) {
-      _toast('${pack.name} paketindeki tüm siteler zaten listede.');
+      _toast(
+        AppL10n.t(
+          '${pack.localizedName} paketindeki tüm siteler zaten listede.',
+          'All sites from ${pack.localizedName} are already blocked.',
+        ),
+      );
     } else {
-      _toast('${pack.name}: $added yeni site listeye eklendi.');
+      _toast(
+        AppL10n.t(
+          '${pack.localizedName}: $added yeni site listeye eklendi.',
+          '${pack.localizedName}: added $added new sites.',
+        ),
+      );
     }
   }
 
   void _removeDomain(String domain) {
     final removed = widget.controller.removeBlockedDomain(domain);
     if (!removed && widget.controller.isStrictModeLocked) {
-      _toast('Katı Mod kilitliyken engelli site silinemez.');
+      _toast(
+        AppL10n.t(
+          'Katı Mod kilitliyken engelli site silinemez.',
+          'Blocked sites cannot be removed while Strict Mode is locked.',
+        ),
+      );
     }
   }
 
@@ -91,31 +114,49 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (added) {
       _panicActionController.clear();
       HapticFeedback.selectionClick();
-      _toast('Kriz adımı eklendi.');
+      _toast(AppL10n.t('Kriz adımı eklendi.', 'Panic step added.'));
     }
   }
 
   void _removePanicAction(String action) {
     final removed = widget.controller.removePanicAction(action);
     if (!removed) {
-      _toast('En az 1 kriz adımı kalmalıdır.');
+      _toast(
+        AppL10n.t(
+          'En az 1 kriz adımı kalmalıdır.',
+          'At least 1 panic step must remain.',
+        ),
+      );
     }
   }
 
   Future<void> _handleAddPanicTile() async {
     final c = widget.controller;
     if (!c.isAndroidNativeSupported) {
-      _toast('Hızlı Ayarlar kutucuğu yalnızca Android cihazlarda çalışır.');
+      _toast(
+        AppL10n.t(
+          'Hızlı Ayarlar kutucuğu yalnızca Android cihazlarda çalışır.',
+          'Quick Settings tile is only available on Android devices.',
+        ),
+      );
       return;
     }
     HapticFeedback.lightImpact();
     final added = await c.requestAddPanicTile();
     if (!mounted) return;
     if (added) {
-      _toast('"GTD Kriz Modu" üst bildirim paneline eklendi.');
+      _toast(
+        AppL10n.t(
+          '"GTD Kriz Modu" üst bildirim paneline eklendi.',
+          '"GTD Panic Mode" added to Quick Settings.',
+        ),
+      );
     } else {
       _toast(
-        'Üst bildirim panelini indir → Düzenle (kalem) → "GTD Kriz Modu" kutucuğunu yukarı sürükle.',
+        AppL10n.t(
+          'Üst bildirim panelini indir → Düzenle (kalem) → "GTD Kriz Modu" kutucuğunu yukarı sürükle.',
+          'Pull down Quick Settings → Edit → drag "GTD Panic Mode" tile to the top.',
+        ),
       );
     }
   }
@@ -123,7 +164,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
   Future<void> _handleOpenVpnSettings() async {
     final c = widget.controller;
     if (!c.isAndroidNativeSupported) {
-      _toast('VPN ayarları yalnızca Android cihazlarda açılır.');
+      _toast(
+        AppL10n.t(
+          'VPN ayarları yalnızca Android cihazlarda açılır.',
+          'VPN settings are only available on Android devices.',
+        ),
+      );
       return;
     }
     HapticFeedback.selectionClick();
@@ -131,7 +177,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (!mounted) return;
     if (!opened) {
       _toast(
-        'Ayarlar → Ağ ve İnternet → VPN bölümünden Get The Discipline\'i seçebilirsin.',
+        AppL10n.t(
+          'Ayarlar → Ağ ve İnternet → VPN bölümünden Get The Discipline\'i seçebilirsin.',
+          'Open Settings → Network & Internet → VPN and select Get The Discipline.',
+        ),
       );
     }
   }
@@ -165,13 +214,19 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'GİZLİLİK VE VERİ POLİTİKASI',
+                  AppL10n.t(
+                    'GİZLİLİK VE VERİ POLİTİKASI',
+                    'PRIVACY & DATA POLICY',
+                  ),
                   style: GtdText.label(color: GtdColors.accent),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Get The Discipline tamamen çevrimdışı (offline-first) çalışır. Hesap, sunucu veya takip aracı kullanmaz.',
-                  style: TextStyle(
+                Text(
+                  AppL10n.t(
+                    'Get The Discipline tamamen çevrimdışı (offline-first) çalışır. Hesap, sunucu veya takip aracı kullanmaz.',
+                    'Get The Discipline works completely offline-first. No accounts, no servers, and no trackers.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: GtdColors.textPrimary,
@@ -180,23 +235,41 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ),
                 const SizedBox(height: 12),
                 _privacyPoint(
-                  'Veriler yalnızca cihazında kalır',
-                  'Sayaçların, görevlerin, takvim kayıtların, notların ve PIN bilgin yalnızca telefonunun yerel hafızasında saklanır.',
+                  AppL10n.t(
+                    'Veriler yalnızca cihazında kalır',
+                    'Data stays on your device',
+                  ),
+                  AppL10n.t(
+                    'Sayaçların, görevlerin, takvim kayıtların, notların ve PIN bilgin yalnızca telefonunun yerel hafızasında saklanır.',
+                    'Your counters, tasks, calendar logs, notes, and PIN are stored exclusively in local storage on your phone.',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _privacyPoint(
-                  'Yerel VPN engelleyici',
-                  'İnternet trafiğini hiçbir uzak sunucuya yönlendirmez; yalnızca cihaz içinde engelli alan adlarının DNS sorgularını durdurur.',
+                  AppL10n.t('Yerel VPN engelleyici', 'Local VPN blocker'),
+                  AppL10n.t(
+                    'İnternet trafiğini hiçbir uzak sunucuya yönlendirmez; yalnızca cihaz içinde engelli alan adlarının DNS sorgularını durdurur.',
+                    'Never routes traffic to any remote server; it only filters DNS requests for blocked domains locally on-device.',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _privacyPoint(
-                  'Erişilebilirlik ve Cihaz Yöneticisi',
-                  'Yalnızca Katı Mod veya Planlı Kilit aktifken seçtiğin uygulamaları engellemek ve kilidi erken kaldırmayı önlemek için çalışır. Şifre, mesaj veya ekran içeriği kaydedilmez.',
+                  AppL10n.t(
+                    'Erişilebilirlik ve Cihaz Yöneticisi',
+                    'Accessibility & Device Admin',
+                  ),
+                  AppL10n.t(
+                    'Yalnızca Katı Mod veya Planlı Kilit aktifken seçtiğin uygulamaları engellemek ve kilidi erken kaldırmayı önlemek için çalışır. Şifre, mesaj veya ekran içeriği kaydedilmez.',
+                    'Used solely during Strict Mode or Scheduled Lock to block selected apps and prevent early tampering. No passwords, messages, or screen content are ever logged.',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _privacyPoint(
-                  'Veri kontrolü sende',
-                  'İstediğin an Ayarlar → Yedekleme (JSON) bölümünden tüm verilerini dışa aktarabilir veya uygulamayı kaldırarak tamamen silebilirsin.',
+                  AppL10n.t('Veri kontrolü sende', 'You control your data'),
+                  AppL10n.t(
+                    'İstediğin an Ayarlar → Yedekleme (JSON) bölümünden tüm verilerini dışa aktarabilir veya uygulamayı kaldırarak tamamen silebilirsin.',
+                    'Export all your data anytime via Settings → Backup (JSON), or delete everything by uninstalling the app.',
+                  ),
                 ),
                 const SizedBox(height: 18),
                 SizedBox(
@@ -212,9 +285,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       ),
                       elevation: 0,
                     ),
-                    child: const Text(
-                      'TAMAM',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    child: Text(
+                      AppL10n.t('TAMAM', 'OK'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -269,10 +342,18 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (!mounted) return;
     if (ok) {
       _toast(
-        'Riskli Saat Uyarısı her gün ${insight.reminderTimeLabel} için açıldı.',
+        AppL10n.t(
+          'Riskli Saat Uyarısı her gün ${insight.reminderTimeLabel} için açıldı.',
+          'High-Risk Hour Alert enabled daily at ${insight.reminderTimeLabel}.',
+        ),
       );
     } else {
-      _toast('Bildirim izni verilmedi. Uygulama ayarlarından izin ver.');
+      _toast(
+        AppL10n.t(
+          'Bildirim izni verilmedi. Uygulama ayarlarından izin ver.',
+          'Notification permission denied. Allow it in app settings.',
+        ),
+      );
     }
   }
 
@@ -280,7 +361,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (_vpnBusy) return;
     final c = widget.controller;
     if (!c.isAndroidNativeSupported) {
-      _toast('Yerel site engelleyici yalnızca Android cihazlarda çalışır.');
+      _toast(
+        AppL10n.t(
+          'Yerel site engelleyici yalnızca Android cihazlarda çalışır.',
+          'Local site blocker is only available on Android devices.',
+        ),
+      );
       return;
     }
     setState(() => _vpnBusy = true);
@@ -292,14 +378,32 @@ class _ShieldScreenState extends State<ShieldScreen> {
 
     if (!wasRunning && nowRunning) {
       _toast(
-        'Yerel site engelleyici aktif (${c.blockedDomains.length} alan adı).',
+        AppL10n.t(
+          'Yerel site engelleyici aktif (${c.blockedDomains.length} alan adı).',
+          'Local site blocker active (${c.blockedDomains.length} domains).',
+        ),
       );
     } else if (!wasRunning && !nowRunning) {
-      _toast('VPN izni verilmediği için engelleyici başlatılamadı.');
+      _toast(
+        AppL10n.t(
+          'VPN izni verilmediği için engelleyici başlatılamadı.',
+          'Blocker could not start without VPN permission.',
+        ),
+      );
     } else if (wasRunning && nowRunning) {
-      _toast('Katı Mod kilitliyken yerel site engelleyici kapatılamaz.');
+      _toast(
+        AppL10n.t(
+          'Katı Mod kilitliyken yerel site engelleyici kapatılamaz.',
+          'Local site blocker cannot be stopped while Strict Mode is locked.',
+        ),
+      );
     } else if (wasRunning && !nowRunning) {
-      _toast('Yerel site engelleyici kapatıldı.');
+      _toast(
+        AppL10n.t(
+          'Yerel site engelleyici kapatıldı.',
+          'Local site blocker stopped.',
+        ),
+      );
     }
   }
 
@@ -310,16 +414,27 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (!mounted) return;
     if (!ok && value) {
       _toast(
-        'Bildirim izni verilmedi. Telefon ayarlarından bildirim iznini aç.',
+        AppL10n.t(
+          'Bildirim izni verilmedi. Telefon ayarlarından bildirim iznini aç.',
+          'Notification permission denied. Enable notifications in phone settings.',
+        ),
       );
       return;
     }
     if (value) {
       _toast(
-        '${reminder.label} her gün ${reminder.formattedTime} için ayarlandı.',
+        AppL10n.t(
+          '${reminder.localizedLabel} her gün ${reminder.formattedTime} için ayarlandı.',
+          '${reminder.localizedLabel} scheduled daily at ${reminder.formattedTime}.',
+        ),
       );
     } else {
-      _toast('${reminder.label} kapatıldı.');
+      _toast(
+        AppL10n.t(
+          '${reminder.localizedLabel} kapatıldı.',
+          '${reminder.localizedLabel} turned off.',
+        ),
+      );
     }
   }
 
@@ -352,15 +467,26 @@ class _ShieldScreenState extends State<ShieldScreen> {
     final m = picked.minute.toString().padLeft(2, '0');
     _toast(
       reminder.enabled
-          ? '${reminder.label} saati $h:$m olarak güncellendi.'
-          : '${reminder.label} saati $h:$m yapıldı (açmak için anahtarı kaydır).',
+          ? AppL10n.t(
+              '${reminder.localizedLabel} saati $h:$m olarak güncellendi.',
+              '${reminder.localizedLabel} updated to $h:$m.',
+            )
+          : AppL10n.t(
+              '${reminder.localizedLabel} saati $h:$m yapıldı (açmak için anahtarı kaydır).',
+              '${reminder.localizedLabel} set to $h:$m (toggle switch to enable).',
+            ),
     );
   }
 
   Future<void> _sendTestNotification() async {
     final c = widget.controller;
     if (!c.isAndroidNativeSupported) {
-      _toast('Test bildirimi yalnızca Android cihazlarda çalışır.');
+      _toast(
+        AppL10n.t(
+          'Test bildirimi yalnızca Android cihazlarda çalışır.',
+          'Test notifications are only available on Android devices.',
+        ),
+      );
       return;
     }
     HapticFeedback.lightImpact();
@@ -368,8 +494,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
     if (!mounted) return;
     _toast(
       sent
-          ? 'Test bildirimi gönderildi.'
-          : 'Bildirim izni verilmedi. Uygulama ayarlarından izin ver.',
+          ? AppL10n.t('Test bildirimi gönderildi.', 'Test notification sent.')
+          : AppL10n.t(
+              'Bildirim izni verilmedi. Uygulama ayarlarından izin ver.',
+              'Notification permission denied. Allow it in app settings.',
+            ),
     );
   }
 
@@ -394,34 +523,63 @@ class _ShieldScreenState extends State<ShieldScreen> {
           builder: (ctx, setSheet) {
             void save() {
               if (hasPin && !c.verifyAppPin(currentPin)) {
-                setSheet(() => errorText = 'Mevcut PIN hatalı.');
+                setSheet(
+                  () => errorText =
+                      AppL10n.t('Mevcut PIN hatalı.', 'Current PIN is incorrect.'),
+                );
                 return;
               }
               if (!RegExp(r'^\d{4}$').hasMatch(newPin)) {
-                setSheet(() => errorText = 'Yeni PIN 4 rakamdan oluşmalıdır.');
+                setSheet(
+                  () => errorText = AppL10n.t(
+                    'Yeni PIN 4 rakamdan oluşmalıdır.',
+                    'New PIN must be 4 digits.',
+                  ),
+                );
                 return;
               }
               if (newPin != confirmPin) {
-                setSheet(() => errorText = 'Yeni PIN tekrarı eşleşmiyor.');
+                setSheet(
+                  () => errorText = AppL10n.t(
+                    'Yeni PIN tekrarı eşleşmiyor.',
+                    'New PIN entries do not match.',
+                  ),
+                );
                 return;
               }
               c.setAppPin(newPin);
               Navigator.of(ctx).pop();
               _toast(
                 hasPin
-                    ? 'Uygulama PIN’i güncellendi.'
-                    : 'Uygulama PIN’i aktif edildi.',
+                    ? AppL10n.t(
+                        'Uygulama PIN’i güncellendi.',
+                        'App PIN updated.',
+                      )
+                    : AppL10n.t(
+                        'Uygulama PIN’i aktif edildi.',
+                        'App PIN enabled.',
+                      ),
               );
             }
 
             void removePin() {
               if (!c.verifyAppPin(currentPin)) {
-                setSheet(() => errorText = 'Kaldırmak için mevcut PIN’i gir.');
+                setSheet(
+                  () => errorText = AppL10n.t(
+                    'Kaldırmak için mevcut PIN’i gir.',
+                    'Enter current PIN to remove it.',
+                  ),
+                );
                 return;
               }
               c.clearAppPin();
               Navigator.of(ctx).pop();
-              _toast('Uygulama PIN kilidi kaldırıldı.');
+              _toast(
+                AppL10n.t(
+                  'Uygulama PIN kilidi kaldırıldı.',
+                  'App PIN lock removed.',
+                ),
+              );
             }
 
             return Padding(
@@ -449,14 +607,23 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     const SizedBox(height: 16),
                     Text(
                       hasPin
-                          ? 'UYGULAMA PIN’İNİ DÜZENLE'
-                          : '4 HANELİ PIN OLUŞTUR',
+                          ? AppL10n.t(
+                              'UYGULAMA PIN’İNİ DÜZENLE',
+                              'EDIT APP PIN',
+                            )
+                          : AppL10n.t(
+                              '4 HANELİ PIN OLUŞTUR',
+                              'CREATE 4-DIGIT PIN',
+                            ),
                       style: GtdText.label(color: GtdColors.accent),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Uygulama açılışında ve arka plandan döndüğünde 4 haneli PIN sorulur.',
-                      style: TextStyle(
+                    Text(
+                      AppL10n.t(
+                        'Uygulama açılışında ve arka plandan döndüğünde 4 haneli PIN sorulur.',
+                        'A 4-digit PIN will be required when opening or returning to the app.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: GtdColors.textSecondary,
                       ),
@@ -472,7 +639,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         ],
                         onChanged: (v) => currentPin = v,
                         style: const TextStyle(color: GtdColors.textPrimary),
-                        decoration: gtdInputDecoration('Mevcut 4 haneli PIN'),
+                        decoration: gtdInputDecoration(
+                          AppL10n.t('Mevcut 4 haneli PIN', 'Current 4-digit PIN'),
+                        ),
                       ),
                       const SizedBox(height: 6),
                     ],
@@ -483,7 +652,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       onChanged: (v) => newPin = v,
                       style: const TextStyle(color: GtdColors.textPrimary),
-                      decoration: gtdInputDecoration('Yeni 4 haneli PIN'),
+                      decoration: gtdInputDecoration(
+                        AppL10n.t('Yeni 4 haneli PIN', 'New 4-digit PIN'),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -493,7 +664,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       onChanged: (v) => confirmPin = v,
                       style: const TextStyle(color: GtdColors.textPrimary),
-                      decoration: gtdInputDecoration('Yeni PIN (Tekrar)'),
+                      decoration: gtdInputDecoration(
+                        AppL10n.t('Yeni PIN (Tekrar)', 'Confirm New PIN'),
+                      ),
                     ),
                     if (errorText.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -521,7 +694,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           elevation: 0,
                         ),
                         child: Text(
-                          hasPin ? 'PIN’İ GÜNCELLE' : 'PIN’İ KAYDET',
+                          hasPin
+                              ? AppL10n.t('PIN’İ GÜNCELLE', 'UPDATE PIN')
+                              : AppL10n.t('PIN’İ KAYDET', 'SAVE PIN'),
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -535,7 +710,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           style: TextButton.styleFrom(
                             foregroundColor: GtdColors.danger,
                           ),
-                          child: const Text('PIN Kilidini Kaldır'),
+                          child: Text(
+                            AppL10n.t('PIN Kilidini Kaldır', 'Remove PIN Lock'),
+                          ),
                         ),
                       ),
                     ],
@@ -591,7 +768,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'YEDEKTEN GERİ YÜKLE (JSON)',
+                          AppL10n.t(
+                            'YEDEKTEN GERİ YÜKLE (JSON)',
+                            'RESTORE FROM BACKUP (JSON)',
+                          ),
                           style: GtdText.label(color: GtdColors.accent),
                         ),
                         TextButton(
@@ -601,7 +781,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             );
                             final clip = data?.text?.trim() ?? '';
                             if (clip.isEmpty) {
-                              _toast('Panoda metin bulunamadı.');
+                              _toast(
+                                AppL10n.t(
+                                  'Panoda metin bulunamadı.',
+                                  'No text found in clipboard.',
+                                ),
+                              );
                               return;
                             }
                             importController.text = clip;
@@ -612,17 +797,20 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text(
-                            'Panodan Yapıştır',
-                            style: TextStyle(fontSize: 12),
+                          child: Text(
+                            AppL10n.t('Panodan Yapıştır', 'Paste Clipboard'),
+                            style: const TextStyle(fontSize: 12),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Daha önce kopyaladığın GTD JSON yedeğini buraya yapıştır. Mevcut kayıtların yerine geçer.',
-                      style: TextStyle(
+                    Text(
+                      AppL10n.t(
+                        'Daha önce kopyaladığın GTD JSON yedeğini buraya yapıştır. Mevcut kayıtların yerine geçer.',
+                        'Paste a previously copied GTD JSON backup here. It will replace your current local data.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: GtdColors.textSecondary,
                       ),
@@ -654,10 +842,18 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                 setSheet(() => busy = false);
                                 if (ok) {
                                   Navigator.of(ctx).pop();
-                                  _toast('Yedek başarıyla geri yüklendi.');
+                                  _toast(
+                                    AppL10n.t(
+                                      'Yedek başarıyla geri yüklendi.',
+                                      'Backup restored successfully.',
+                                    ),
+                                  );
                                 } else {
                                   _toast(
-                                    'Geçersiz yedek formatı. Tam JSON metnini yapıştırdığından emin ol.',
+                                    AppL10n.t(
+                                      'Geçersiz yedek formatı. Tam JSON metnini yapıştırdığından emin ol.',
+                                      'Invalid backup format. Make sure you pasted the full JSON text.',
+                                    ),
                                   );
                                 }
                               },
@@ -671,7 +867,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           elevation: 0,
                         ),
                         child: Text(
-                          busy ? 'YÜKLENİYOR...' : 'GERİ YÜKLE',
+                          busy
+                              ? AppL10n.t('YÜKLENİYOR...', 'RESTORING...')
+                              : AppL10n.t('GERİ YÜKLE', 'RESTORE'),
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -743,7 +941,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
     );
     widget.controller.updateStreakStart(combined);
     HapticFeedback.selectionClick();
-    _toast('Başlangıç tarihi güncellendi.');
+    _toast(
+      AppL10n.t('Başlangıç tarihi güncellendi.', 'Start date updated.'),
+    );
   }
 
   void _openTriggersSheet() {
@@ -770,13 +970,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'ANA TETİKLEYİCİLER',
+                    AppL10n.t('ANA TETİKLEYİCİLER', 'PRIMARY TRIGGERS'),
                     style: GtdText.label(color: GtdColors.accent),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Seni en çok zorlayan durumları seç. Serin sıfırlanmaz.',
-                    style: TextStyle(
+                  Text(
+                    AppL10n.t(
+                      'Seni en çok zorlayan durumları seç. Serin sıfırlanmaz.',
+                      'Select the situations that challenge you most. Your streak is not affected.',
+                    ),
+                    style: const TextStyle(
                       fontSize: 12.5,
                       color: GtdColors.textSecondary,
                     ),
@@ -815,7 +1018,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             ),
                           ),
                           child: Text(
-                            trigger,
+                            AppL10n.translateTrigger(trigger),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -836,7 +1039,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         widget.controller
                             .updatePrimaryTriggers(selected.toList());
                         Navigator.of(ctx).pop();
-                        _toast('Tetikleyiciler güncellendi.');
+                        _toast(
+                          AppL10n.t(
+                            'Tetikleyiciler güncellendi.',
+                            'Triggers updated.',
+                          ),
+                        );
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: GtdColors.textPrimary,
@@ -847,9 +1055,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         ),
                         elevation: 0,
                       ),
-                      child: const Text(
-                        'KAYDET',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                      child: Text(
+                        AppL10n.t('KAYDET', 'SAVE'),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -863,7 +1071,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
   }
 
   void _openMainNoteSheet() {
-    String draft = widget.controller.manifesto;
+    String draft = widget.controller.localizedManifesto;
 
     showModalBottomSheet<void>(
       context: context,
@@ -886,24 +1094,32 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'NEDEN BAŞLADIM?',
+                AppL10n.t('NEDEN BAŞLADIM?', 'WHY I STARTED'),
                 style: GtdText.label(color: GtdColors.accent),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Ana sayfada ve kriz anında karşına çıkacak ana notun.',
-                style: TextStyle(fontSize: 12, color: GtdColors.textSecondary),
+              Text(
+                AppL10n.t(
+                  'Ana sayfada ve kriz anında karşına çıkacak ana notun.',
+                  'Your core note shown on Home and in Panic Mode.',
+                ),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: GtdColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
-                initialValue: widget.controller.manifesto,
+                initialValue: widget.controller.localizedManifesto,
                 maxLines: 4,
                 onChanged: (v) => draft = v,
                 style: const TextStyle(
                   color: GtdColors.textPrimary,
                   height: 1.5,
                 ),
-                decoration: gtdInputDecoration('Neden başladın?'),
+                decoration: gtdInputDecoration(
+                  AppL10n.t('Neden başladın?', 'Why did you start?'),
+                ),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -912,7 +1128,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   onPressed: () {
                     widget.controller.updateManifesto(draft);
                     Navigator.of(ctx).pop();
-                    _toast('Ana not güncellendi.');
+                    _toast(
+                      AppL10n.t('Ana not güncellendi.', 'Core note updated.'),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: GtdColors.textPrimary,
@@ -923,9 +1141,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     ),
                     elevation: 0,
                   ),
-                  child: const Text(
-                    'KAYDET',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  child: Text(
+                    AppL10n.t('KAYDET', 'SAVE'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -963,6 +1181,74 @@ class _ShieldScreenState extends State<ShieldScreen> {
     return '${two(dt.day)}.${two(dt.month)}.${dt.year} · ${two(dt.hour)}:${two(dt.minute)}';
   }
 
+  Widget _buildLanguageCard(GtdController c) {
+    final options = [
+      (code: 'system', label: AppL10n.t('Sistem', 'System')),
+      (code: 'tr', label: 'Türkçe'),
+      (code: 'en', label: 'English'),
+    ];
+    return GtdCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GtdSectionHeader(
+            title: AppL10n.t('DİL / LANGUAGE', 'LANGUAGE / DİL'),
+            trailing: Text(
+              AppL10n.isEnglish ? 'EN' : 'TR',
+              style: GtdText.mono(
+                size: 11.5,
+                color: GtdColors.accent,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: options.map((opt) {
+              final selected = c.languageCode == opt.code;
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      c.setLanguageCode(opt.code);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected ? GtdColors.accent : GtdColors.bg,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: selected
+                              ? GtdColors.accent
+                              : GtdColors.borderSubtle,
+                        ),
+                      ),
+                      child: Text(
+                        opt.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? GtdColors.bg
+                              : GtdColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -988,6 +1274,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
       children: [
         AddictionSwitcherBar(controller: c),
 
+        // Language selector (System / TR / EN)
+        _buildLanguageCard(c),
+        const SizedBox(height: 16),
+
         // Strict Mode (DeviceAdmin + Accessibility + Battery + Cooldown + Schedules)
         StrictModeCard(
           controller: c,
@@ -1004,7 +1294,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'YEREL SİTE ENGELLEYİCİ',
+                title: AppL10n.t('YEREL SİTE ENGELLEYİCİ', 'LOCAL SITE BLOCKER'),
                 trailing: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
@@ -1018,8 +1308,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   ),
                   child: Text(
                     c.vpnRunning
-                        ? (strictLocked ? 'KİLİTLİ' : 'AKTİF')
-                        : 'KAPALI',
+                        ? (strictLocked
+                            ? AppL10n.t('KİLİTLİ', 'LOCKED')
+                            : AppL10n.t('AKTİF', 'ACTIVE'))
+                        : AppL10n.t('KAPALI', 'OFF'),
                     style: GtdText.label(
                       size: 9.5,
                       color:
@@ -1061,8 +1353,14 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         children: [
                           Text(
                             c.vpnRunning
-                                ? 'Özel liste korunuyor'
-                                : 'Yerel VPN engelleyiciyi aç',
+                                ? AppL10n.t(
+                                    'Özel liste korunuyor',
+                                    'Custom blocklist active',
+                                  )
+                                : AppL10n.t(
+                                    'Yerel VPN engelleyiciyi aç',
+                                    'Enable local VPN blocker',
+                                  ),
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
@@ -1072,8 +1370,14 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           const SizedBox(height: 2),
                           Text(
                             c.vpnRunning
-                                ? '${domains.length} site · ${c.vpnBlockedCount} istek engellendi'
-                                : '${domains.length} site engellenmeye hazır',
+                                ? AppL10n.t(
+                                    '${domains.length} site · ${c.vpnBlockedCount} istek engellendi',
+                                    '${domains.length} sites · ${c.vpnBlockedCount} requests blocked',
+                                  )
+                                : AppL10n.t(
+                                    '${domains.length} site engellenmeye hazır',
+                                    '${domains.length} sites ready to block',
+                                  ),
                             style: TextStyle(
                               fontSize: 11.5,
                               color: c.vpnRunning
@@ -1108,16 +1412,28 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 const SizedBox(height: 8),
                 _settingRow(
                   icon: Icons.settings_ethernet_rounded,
-                  title: 'Her Zaman Açık VPN Ayarları',
-                  value: 'Telefon yeniden başlayınca engelleyici otomatik açılsın',
+                  title: AppL10n.t(
+                    'Her Zaman Açık VPN Ayarları',
+                    'Always-On VPN Settings',
+                  ),
+                  value: AppL10n.t(
+                    'Telefon yeniden başlayınca engelleyici otomatik açılsın',
+                    'Keep the blocker running automatically after reboot',
+                  ),
                   onTap: _handleOpenVpnSettings,
                 ),
               ],
               const SizedBox(height: 10),
               Text(
                 c.isAndroidNativeSupported
-                    ? 'Dışarıya veri göndermez; yalnızca cihaz içi DNS sorgularını filtreler. Çalışması için Android Ayarlar → Özel DNS seçeneğini Kapalı veya Otomatik yap. Opera dahili VPN veya tarayıcı içi güvenli DNS (DoH) bu katmanı atlayabilir.'
-                    : 'Yerel VPN engelleyici yalnızca Android cihazda çalışır. Aşağıdaki listeyi yine de düzenleyip hosts olarak kopyalayabilirsin.',
+                    ? AppL10n.t(
+                        'Dışarıya veri göndermez; yalnızca cihaz içi DNS sorgularını filtreler. Çalışması için Android Ayarlar → Özel DNS seçeneğini Kapalı veya Otomatik yap. Opera dahili VPN veya tarayıcı içi güvenli DNS (DoH) bu katmanı atlayabilir.',
+                        'Never sends data externally; filters DNS queries strictly on-device. Set Android Private DNS to Off or Automatic for it to work. Built-in browser VPNs or DoH may bypass this layer.',
+                      )
+                    : AppL10n.t(
+                        'Yerel VPN engelleyici yalnızca Android cihazda çalışır. Aşağıdaki listeyi yine de düzenleyip hosts olarak kopyalayabilirsin.',
+                        'Local VPN blocker is Android-only. You can still edit the list below and copy it as a hosts block.',
+                      ),
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: GtdColors.textMuted,
@@ -1134,12 +1450,20 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'ÖZEL ENGELLEME LİSTESİ'),
+              GtdSectionHeader(
+                title: AppL10n.t('ÖZEL ENGELLEME LİSTESİ', 'CUSTOM BLOCKLIST'),
+              ),
               const SizedBox(height: 6),
               Text(
                 strictLocked
-                    ? 'Katı Mod kilitli: yeni site veya paket ekleyebilirsin ama mevcut siteleri silemezsin.'
-                    : 'Eklediğin siteler (ve alt domainleri) yukarıdaki yerel engelleyici açıkken anında engellenir.',
+                    ? AppL10n.t(
+                        'Katı Mod kilitli: yeni site veya paket ekleyebilirsin ama mevcut siteleri silemezsin.',
+                        'Strict Mode locked: you can add new sites or packs, but cannot delete existing ones.',
+                      )
+                    : AppL10n.t(
+                        'Eklediğin siteler (ve alt domainleri) yukarıdaki yerel engelleyici açıkken anında engellenir.',
+                        'Sites (and their subdomains) are blocked immediately while the local blocker is active.',
+                      ),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: strictLocked ? GtdColors.accent : GtdColors.textMuted,
@@ -1147,7 +1471,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'HAZIR PAKET EKLE',
+                AppL10n.t('HAZIR PAKET EKLE', 'ADD PRESET PACK'),
                 style: GtdText.label(size: 9.5, letterSpacing: 1.3),
               ),
               const SizedBox(height: 7),
@@ -1174,7 +1498,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         ),
                       ),
                       child: Text(
-                        allAdded ? '✓ ${pack.name}' : '+ ${pack.name}',
+                        allAdded
+                            ? '✓ ${pack.localizedName}'
+                            : '+ ${pack.localizedName}',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -1198,8 +1524,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         fontSize: 13,
                         color: GtdColors.textPrimary,
                       ),
-                      decoration:
-                          gtdInputDecoration('Domain ekle (örn. youtube.com)'),
+                      decoration: gtdInputDecoration(
+                        AppL10n.t(
+                          'Domain ekle (örn. youtube.com)',
+                          'Add domain (e.g. youtube.com)',
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1223,9 +1553,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
               ),
               const SizedBox(height: 12),
               if (domains.isEmpty)
-                const Text(
-                  'Liste boş. Engellemek istediğin site adresini yukarıdan ekle.',
-                  style: TextStyle(fontSize: 12.5, color: GtdColors.textMuted),
+                Text(
+                  AppL10n.t(
+                    'Liste boş. Engellemek istediğin site adresini yukarıdan ekle.',
+                    'List is empty. Add a website above to block it.',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: GtdColors.textMuted,
+                  ),
                 )
               else
                 Wrap(
@@ -1279,12 +1615,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           final hostsText = domains
                               .map((d) => '0.0.0.0 $d\n0.0.0.0 www.$d')
                               .join('\n');
-                          _copy(hostsText, 'hosts bloğu');
+                          _copy(
+                            hostsText,
+                            AppL10n.t('hosts bloğu', 'Hosts block'),
+                          );
                         },
                   icon: const Icon(Icons.terminal_rounded, size: 15),
-                  label: const Text(
-                    'Hosts Bloğunu Kopyala',
-                    style: TextStyle(fontSize: 12.5),
+                  label: Text(
+                    AppL10n.t('Hosts Bloğunu Kopyala', 'Copy Hosts Block'),
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: GtdColors.textPrimary,
@@ -1306,16 +1645,24 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'GİZLİLİK VE KİLİT'),
+              GtdSectionHeader(
+                title: AppL10n.t('GİZLİLİK VE KİLİT', 'PRIVACY & LOCK'),
+              ),
               const SizedBox(height: 12),
               _settingRow(
                 icon: c.hasAppPin
                     ? Icons.pin_rounded
                     : Icons.lock_open_rounded,
-                title: 'Uygulama PIN Kilidi',
+                title: AppL10n.t('Uygulama PIN Kilidi', 'App PIN Lock'),
                 value: c.hasAppPin
-                    ? 'Aktif (4 haneli PIN) · Değiştir veya kaldır'
-                    : 'Kapalı · Açılışta 4 haneli PIN sor',
+                    ? AppL10n.t(
+                        'Aktif (4 haneli PIN) · Değiştir veya kaldır',
+                        'Active (4-digit PIN) · Change or remove',
+                      )
+                    : AppL10n.t(
+                        'Kapalı · Açılışta 4 haneli PIN sor',
+                        'Off · Require 4-digit PIN on launch',
+                      ),
                 onTap: _openPinSheet,
               ),
               const SizedBox(height: 8),
@@ -1337,22 +1684,25 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       color: GtdColors.accent,
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Gizli Görünüm',
-                            style: TextStyle(
+                            AppL10n.t('Gizli Görünüm', 'Discreet Mode'),
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: GtdColors.textPrimary,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Başlığı "GTD" yapar ve ana notu dokunana kadar gizler.',
-                            style: TextStyle(
+                            AppL10n.t(
+                              'Başlığı "GTD" yapar ve ana notu dokunana kadar gizler.',
+                              'Changes the header to "GTD" and hides your core note until tapped.',
+                            ),
+                            style: const TextStyle(
                               fontSize: 11.5,
                               color: GtdColors.textMuted,
                             ),
@@ -1380,11 +1730,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'YEDEKLEME (JSON)'),
+              GtdSectionHeader(
+                title: AppL10n.t('YEDEKLEME (JSON)', 'BACKUP (JSON)'),
+              ),
               const SizedBox(height: 6),
-              const Text(
-                'Yeni APK kurarken veya telefon değiştirirken tüm sayaçlarını, takvimini ve görevlerini kaybetmemek için yedeğini kopyalayıp sakla.',
-                style: TextStyle(
+              Text(
+                AppL10n.t(
+                  'Yeni APK kurarken veya telefon değiştirirken tüm sayaçlarını, takvimini ve görevlerini kaybetmemek için yedeğini kopyalayıp sakla.',
+                  'Copy and save your JSON backup so you never lose your counters, calendar, or tasks when switching phones.',
+                ),
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: GtdColors.textMuted,
                   height: 1.45,
@@ -1397,12 +1752,15 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         final json = c.exportBackupJson();
-                        _copy(json, 'JSON yedeği');
+                        _copy(
+                          json,
+                          AppL10n.t('JSON yedeği', 'JSON backup'),
+                        );
                       },
                       icon: const Icon(Icons.copy_rounded, size: 15),
-                      label: const Text(
-                        'Yedeği Kopyala',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        AppL10n.t('Yedeği Kopyala', 'Copy Backup'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: GtdColors.textPrimary,
@@ -1419,9 +1777,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _openImportBackupSheet,
                       icon: const Icon(Icons.restore_rounded, size: 16),
-                      label: const Text(
-                        'Yedekten Yükle',
-                        style: TextStyle(
+                      label: Text(
+                        AppL10n.t('Yedekten Yükle', 'Restore'),
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1449,11 +1807,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'HATIRLATICILAR'),
+              GtdSectionHeader(
+                title: AppL10n.t('HATIRLATICILAR', 'REMINDERS'),
+              ),
               const SizedBox(height: 6),
-              const Text(
-                'Saate dokunarak zamanı değiştir, anahtarla açıp kapat. Telefon yeniden başlasa da kayıtlı kalır.',
-                style: TextStyle(
+              Text(
+                AppL10n.t(
+                  'Saate dokunarak zamanı değiştir, anahtarla açıp kapat. Telefon yeniden başlasa da kayıtlı kalır.',
+                  'Tap the time to edit, toggle to enable. Persists across phone restarts.',
+                ),
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: GtdColors.textMuted,
                   height: 1.4,
@@ -1483,7 +1846,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              r.label,
+                              r.localizedLabel,
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -1492,7 +1855,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              r.body,
+                              r.localizedBody,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -1553,9 +1916,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   onPressed: _sendTestNotification,
                   icon:
                       const Icon(Icons.notifications_active_outlined, size: 15),
-                  label: const Text(
-                    'Test Bildirimi Gönder',
-                    style: TextStyle(fontSize: 12.5),
+                  label: Text(
+                    AppL10n.t(
+                      'Test Bildirimi Gönder',
+                      'Send Test Notification',
+                    ),
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: GtdColors.textPrimary,
@@ -1579,28 +1945,36 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               GtdSectionHeader(
                 title: multi
-                    ? 'SAYAÇ VE TERCİHLER · ${active.name.toUpperCase()}'
-                    : 'SAYAÇ VE TERCİHLER',
+                    ? '${AppL10n.t('SAYAÇ VE TERCİHLER', 'COUNTER & PREFERENCES')} · ${active.localizedName.toUpperCase()}'
+                    : AppL10n.t('SAYAÇ VE TERCİHLER', 'COUNTER & PREFERENCES'),
               ),
               const SizedBox(height: 12),
               _settingRow(
                 icon: Icons.schedule_rounded,
-                title: 'Başlangıç Tarihi ve Saati',
+                title: AppL10n.t(
+                  'Başlangıç Tarihi ve Saati',
+                  'Start Date & Time',
+                ),
                 value: _formatDate(c.streakStart),
                 onTap: _pickStreakStart,
               ),
               const SizedBox(height: 8),
               _settingRow(
                 icon: Icons.bolt_rounded,
-                title: 'Ana Tetikleyiciler',
-                value: c.primaryTriggers.join(', '),
+                title: AppL10n.t('Ana Tetikleyiciler', 'Primary Triggers'),
+                value: c.primaryTriggers
+                    .map(AppL10n.translateTrigger)
+                    .join(', '),
                 onTap: _openTriggersSheet,
               ),
               const SizedBox(height: 8),
               _settingRow(
                 icon: Icons.edit_note_rounded,
-                title: 'Neden Başladım? (Ana Not)',
-                value: c.discreetMode ? '••••••••' : c.manifesto,
+                title: AppL10n.t(
+                  'Neden Başladım? (Ana Not)',
+                  'Why I Started (Core Note)',
+                ),
+                value: c.discreetMode ? '••••••••' : c.localizedManifesto,
                 onTap: _openMainNoteSheet,
               ),
             ],
@@ -1614,16 +1988,24 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'KRİZ MODU VE HIZLI KISAYOL',
+                title: AppL10n.t(
+                  'KRİZ MODU VE HIZLI KISAYOL',
+                  'PANIC MODE & SHORTCUT',
+                ),
                 trailing: InkWell(
                   onTap: () {
                     HapticFeedback.selectionClick();
                     c.resetPanicActions();
-                    _toast('Kriz adımları varsayılana döndürüldü.');
+                    _toast(
+                      AppL10n.t(
+                        'Kriz adımları varsayılana döndürüldü.',
+                        'Panic steps reset to defaults.',
+                      ),
+                    );
                   },
-                  child: const Text(
-                    'Sıfırla',
-                    style: TextStyle(
+                  child: Text(
+                    AppL10n.t('Sıfırla', 'Reset'),
+                    style: const TextStyle(
                       fontSize: 11.5,
                       color: GtdColors.textSecondary,
                     ),
@@ -1633,13 +2015,22 @@ class _ShieldScreenState extends State<ShieldScreen> {
               const SizedBox(height: 10),
               _settingRow(
                 icon: Icons.flash_on_rounded,
-                title: 'Hızlı Ayarlar Kriz Kutucuğu',
-                value: 'Üst bildirim panelinden tek dokunuşla Kriz Modu’nu aç',
+                title: AppL10n.t(
+                  'Hızlı Ayarlar Kriz Kutucuğu',
+                  'Quick Settings Panic Tile',
+                ),
+                value: AppL10n.t(
+                  'Üst bildirim panelinden tek dokunuşla Kriz Modu’nu aç',
+                  'Launch Panic Mode with one tap from Quick Settings',
+                ),
                 onTap: _handleAddPanicTile,
               ),
               const SizedBox(height: 14),
               Text(
-                'KRİZ ANINDA UYGULANACAK ADIMLAR',
+                AppL10n.t(
+                  'KRİZ ANINDA UYGULANACAK ADIMLAR',
+                  'PANIC ACTION CHECKLIST',
+                ),
                 style: GtdText.label(size: 9.5, letterSpacing: 1.3),
               ),
               const SizedBox(height: 8),
@@ -1654,7 +2045,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         color: GtdColors.textPrimary,
                       ),
                       decoration: gtdInputDecoration(
-                        'Örn: Abdest al veya dışarı yürüyüşe çık',
+                        AppL10n.t(
+                          'Örn: Abdest al veya dışarı yürüyüşe çık',
+                          'e.g. Take a cold shower or go for a walk',
+                        ),
                       ),
                     ),
                   ),
@@ -1700,7 +2094,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          step,
+                          AppL10n.translateDefaultText(step),
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: GtdColors.textPrimary,
@@ -1731,11 +2125,16 @@ class _ShieldScreenState extends State<ShieldScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GtdSectionHeader(title: 'BIRAKMA SEBEPLERİM'),
+              GtdSectionHeader(
+                title: AppL10n.t('BIRAKMA SEBEPLERİM', 'MY REASONS'),
+              ),
               const SizedBox(height: 6),
-              const Text(
-                'Kriz Modu açıldığında bu sebepler sırayla karşına çıkar.',
-                style: TextStyle(fontSize: 12, color: GtdColors.textMuted),
+              Text(
+                AppL10n.t(
+                  'Kriz Modu açıldığında bu sebepler sırayla karşına çıkar.',
+                  'These reasons rotate on screen when you open Panic Mode.',
+                ),
+                style: const TextStyle(fontSize: 12, color: GtdColors.textMuted),
               ),
               const SizedBox(height: 12),
               Row(
@@ -1748,7 +2147,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         fontSize: 13,
                         color: GtdColors.textPrimary,
                       ),
-                      decoration: gtdInputDecoration('Yeni bir sebep ekle...'),
+                      decoration: gtdInputDecoration(
+                        AppL10n.t(
+                          'Yeni bir sebep ekle...',
+                          'Add a new reason...',
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1772,9 +2176,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
               ),
               const SizedBox(height: 12),
               if (reasons.isEmpty)
-                const Text(
-                  'Henüz sebep eklenmedi.',
-                  style: TextStyle(fontSize: 13, color: GtdColors.textMuted),
+                Text(
+                  AppL10n.t('Henüz sebep eklenmedi.', 'No reasons added yet.'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: GtdColors.textMuted,
+                  ),
                 )
               else
                 ...reasons.map((r) {
@@ -1802,7 +2209,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            r,
+                            AppL10n.translateDefaultText(r),
                             style: const TextStyle(
                               fontSize: 13,
                               color: GtdColors.textPrimary,
@@ -1834,9 +2241,9 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'DNS ENGELLEME (HAZIR)',
+                title: AppL10n.t('DNS ENGELLEME (HAZIR)', 'DNS BLOCKING'),
                 trailing: Text(
-                  'Ücretsiz',
+                  AppL10n.t('Ücretsiz', 'Free'),
                   style: GtdText.label(
                     size: 10,
                     color: GtdColors.accent,
@@ -1845,10 +2252,14 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Yerel VPN engelleyici yerine tüm yetişkin sitelerini sistem genelinde filtrelemek istersen:\n'
-                'Android: Ayarlar → Ağ ve İnternet → Özel DNS alanına adresi yapıştır.',
-                style: TextStyle(
+              Text(
+                AppL10n.t(
+                  'Yerel VPN engelleyici yerine tüm yetişkin sitelerini sistem genelinde filtrelemek istersen:\n'
+                      'Android: Ayarlar → Ağ ve İnternet → Özel DNS alanına adresi yapıştır.',
+                  'To filter adult sites system-wide instead of using the local VPN:\n'
+                      'Android: paste the hostname in Settings → Network & Internet → Private DNS.',
+                ),
+                style: const TextStyle(
                   fontSize: 12,
                   color: GtdColors.textSecondary,
                   height: 1.5,
@@ -1871,7 +2282,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              dns.name,
+                              dns.localizedName,
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -1880,7 +2291,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             ),
                           ),
                           InkWell(
-                            onTap: () => _copy(dns.privateDnsHost, dns.name),
+                            onTap: () =>
+                                _copy(dns.privateDnsHost, dns.localizedName),
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -1894,18 +2306,18 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                   color: GtdColors.accent.withValues(alpha: 0.4),
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.copy_rounded,
                                     size: 12,
                                     color: GtdColors.accent,
                                   ),
-                                  SizedBox(width: 4),
+                                  const SizedBox(width: 4),
                                   Text(
-                                    'Kopyala',
-                                    style: TextStyle(
+                                    AppL10n.t('Kopyala', 'Copy'),
+                                    style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: GtdColors.accent,
@@ -1928,7 +2340,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        dns.description,
+                        dns.localizedDescription,
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: GtdColors.textMuted,
@@ -1950,8 +2362,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               GtdSectionHeader(
                 title: multi
-                    ? 'TETİKLEYİCİ ANALİZİ · ${active.name.toUpperCase()}'
-                    : 'TETİKLEYİCİ ANALİZİ',
+                    ? '${AppL10n.t('TETİKLEYİCİ ANALİZİ', 'TRIGGER ANALYSIS')} · ${active.localizedName.toUpperCase()}'
+                    : AppL10n.t('TETİKLEYİCİ ANALİZİ', 'TRIGGER ANALYSIS'),
               ),
               const SizedBox(height: 10),
               if (c.primaryTriggers.isNotEmpty) ...[
@@ -1969,7 +2381,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        t,
+                        AppL10n.translateTrigger(t),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1996,7 +2408,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'EN RİSKLİ SAAT DİLİMİ',
+                        AppL10n.t('EN RİSKLİ SAAT DİLİMİ', 'HIGHEST-RISK WINDOW'),
                         style: GtdText.label(
                           size: 9.5,
                           color: GtdColors.danger,
@@ -2005,7 +2417,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'En çok ${riskyHour.windowLabel} arasında zorlanıyorsun (${riskyHour.count}/${riskyHour.totalRelapses} kayıt · %${riskyHour.percentage}).',
+                        AppL10n.t(
+                          'En çok ${riskyHour.windowLabel} arasında zorlanıyorsun (${riskyHour.count}/${riskyHour.totalRelapses} kayıt · %${riskyHour.percentage}).',
+                          'You struggle most between ${riskyHour.windowLabel} (${riskyHour.count}/${riskyHour.totalRelapses} logs · ${riskyHour.percentage}%).',
+                        ),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -2024,7 +2439,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             size: 15,
                           ),
                           label: Text(
-                            'Bu saate uyarı kur (${riskyHour.reminderTimeLabel})',
+                            AppL10n.t(
+                              'Bu saate uyarı kur (${riskyHour.reminderTimeLabel})',
+                              'Set alert before this window (${riskyHour.reminderTimeLabel})',
+                            ),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -2048,9 +2466,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 const SizedBox(height: 14),
               ],
               if (sortedTriggers.isEmpty)
-                const Text(
-                  'Henüz sıfırlama kaydı yok. Temiz ilerliyorsun.',
-                  style: TextStyle(
+                Text(
+                  AppL10n.t(
+                    'Henüz sıfırlama kaydı yok. Temiz ilerliyorsun.',
+                    'No reset logs yet. You are staying clean.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
                   ),
@@ -2058,6 +2479,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
               else
                 ...sortedTriggers.map((entry) {
                   final ratio = entry.value / relapses.length;
+                  final pct = (ratio * 100).round();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Column(
@@ -2067,7 +2489,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              entry.key,
+                              AppL10n.translateTrigger(entry.key),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -2075,7 +2497,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                               ),
                             ),
                             Text(
-                              '${entry.value} kez · %${(ratio * 100).round()}',
+                              AppL10n.t(
+                                '${entry.value} kez · %$pct',
+                                '${entry.value}x · $pct%',
+                              ),
                               style: GtdText.mono(
                                 size: 11.5,
                                 color: GtdColors.textSecondary,
@@ -2112,8 +2537,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               GtdSectionHeader(
                 title: multi
-                    ? 'HEDEFLER · ${active.name.toUpperCase()}'
-                    : 'HEDEFLER',
+                    ? '${AppL10n.t('HEDEFLER', 'MILESTONES')} · ${active.localizedName.toUpperCase()}'
+                    : AppL10n.t('HEDEFLER', 'MILESTONES'),
               ),
               const SizedBox(height: 14),
               ...kMilestones.map((m) {
@@ -2137,7 +2562,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           ),
                         ),
                         child: Text(
-                          '${m.days}G',
+                          '${m.days}${AppL10n.dayUnitShort().toUpperCase()}',
                           style: GtdText.mono(
                             size: 11,
                             weight: FontWeight.w700,
@@ -2154,7 +2579,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              m.title,
+                              m.localizedTitle,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -2164,7 +2589,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                               ),
                             ),
                             Text(
-                              m.subtitle,
+                              m.localizedSubtitle,
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: GtdColors.textMuted,
@@ -2197,14 +2622,17 @@ class _ShieldScreenState extends State<ShieldScreen> {
             children: [
               GtdSectionHeader(
                 title: multi
-                    ? 'SIFIRLAMA GEÇMİŞİ · ${active.name.toUpperCase()}'
-                    : 'SIFIRLAMA GEÇMİŞİ',
+                    ? '${AppL10n.t('SIFIRLAMA GEÇMİŞİ', 'RESET HISTORY')} · ${active.localizedName.toUpperCase()}'
+                    : AppL10n.t('SIFIRLAMA GEÇMİŞİ', 'RESET HISTORY'),
               ),
               const SizedBox(height: 12),
               if (relapses.isEmpty)
-                const Text(
-                  'Temiz sayfa. Hiç sıfırlama kaydı bulunmuyor.',
-                  style: TextStyle(
+                Text(
+                  AppL10n.t(
+                    'Temiz sayfa. Hiç sıfırlama kaydı bulunmuyor.',
+                    'Clean slate. No reset entries recorded.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
                   ),
@@ -2226,7 +2654,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              r.trigger,
+                              r.localizedTrigger,
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -2234,7 +2662,10 @@ class _ShieldScreenState extends State<ShieldScreen> {
                               ),
                             ),
                             Text(
-                              'Şiddet ${r.intensity}/5 · ${r.lostStreakDays}g seri',
+                              AppL10n.t(
+                                'Şiddet ${r.intensity}/5 · ${r.lostStreakDays}g seri',
+                                'Intensity ${r.intensity}/5 · ${r.lostStreakDays}d streak',
+                              ),
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: GtdColors.textMuted,
@@ -2244,7 +2675,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          r.note,
+                          r.localizedNote,
                           style: const TextStyle(
                             fontSize: 13,
                             color: GtdColors.textPrimary,
@@ -2275,7 +2706,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GtdSectionHeader(
-                title: 'HAKKINDA VE GİZLİLİK',
+                title: AppL10n.t('HAKKINDA VE GİZLİLİK', 'ABOUT & PRIVACY'),
                 trailing: Text(
                   c.appVersionLabel,
                   style: GtdText.mono(
@@ -2286,9 +2717,12 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Get The Discipline · %100 cihaz içi ve reklamsız disiplin aracı.',
-                style: TextStyle(
+              Text(
+                AppL10n.t(
+                  'Get The Discipline · %100 cihaz içi ve reklamsız disiplin aracı.',
+                  'Get The Discipline · 100% on-device, ad-free discipline toolkit.',
+                ),
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: GtdColors.textMuted,
                   height: 1.4,
@@ -2297,18 +2731,27 @@ class _ShieldScreenState extends State<ShieldScreen> {
               const SizedBox(height: 12),
               _settingRow(
                 icon: Icons.verified_user_outlined,
-                title: 'Gizlilik ve Veri Politikası',
-                value: 'Veriler cihazından dışarı çıkmaz · Detayları gör',
+                title: AppL10n.t(
+                  'Gizlilik ve Veri Politikası',
+                  'Privacy & Data Policy',
+                ),
+                value: AppL10n.t(
+                  'Veriler cihazından dışarı çıkmaz · Detayları gör',
+                  'Your data never leaves your device · View details',
+                ),
                 onTap: _openPrivacySheet,
               ),
               const SizedBox(height: 8),
               _settingRow(
                 icon: Icons.info_outline_rounded,
-                title: 'Sürüm Bilgisini Kopyala',
+                title: AppL10n.t(
+                  'Sürüm Bilgisini Kopyala',
+                  'Copy Version Info',
+                ),
                 value: 'Get The Discipline ${c.appVersionLabel} · Haduva',
                 onTap: () => _copy(
                   'Get The Discipline ${c.appVersionLabel}',
-                  'Sürüm bilgisi',
+                  AppL10n.t('Sürüm bilgisi', 'Version info'),
                 ),
               ),
             ],
