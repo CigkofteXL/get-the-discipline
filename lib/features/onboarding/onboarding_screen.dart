@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -25,20 +26,59 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _moneyController;
   late final TextEditingController _minutesController;
   late final TextEditingController _manifestoController;
+  bool _manifestoEdited = false;
 
-  static const List<({int days, String label, String sub})> _dayPresets = [
-    (days: 0, label: 'Şimdi başlıyorum', sub: 'Sayaç 00:00:00 olarak başlar'),
-    (days: 1, label: '1 gündür temizim', sub: 'Dünden devam et'),
-    (days: 3, label: '3 gündür temizim', sub: 'İlk 3 gün takvime işlenir'),
-    (days: 7, label: '1 haftadır temizim', sub: '7 günlük zincirle başla'),
-    (days: 14, label: '14 gündür temizim', sub: '2 haftalık seriyi taşı'),
-  ];
+  List<({int days, String label, String sub})> get _dayPresets => [
+        (
+          days: 0,
+          label: AppL10n.t('Şimdi başlıyorum', 'Starting right now'),
+          sub: AppL10n.t(
+            'Sayaç 00:00:00 olarak başlar',
+            'Counter begins at 00:00:00',
+          ),
+        ),
+        (
+          days: 1,
+          label: AppL10n.t('1 gündür temizim', 'Clean for 1 day'),
+          sub: AppL10n.t('Dünden devam et', 'Continue from yesterday'),
+        ),
+        (
+          days: 3,
+          label: AppL10n.t('3 gündür temizim', 'Clean for 3 days'),
+          sub: AppL10n.t(
+            'İlk 3 gün takvime işlenir',
+            'First 3 days logged on calendar',
+          ),
+        ),
+        (
+          days: 7,
+          label: AppL10n.t('1 haftadır temizim', 'Clean for 1 week'),
+          sub: AppL10n.t(
+            '7 günlük zincirle başla',
+            'Start with a 7-day chain',
+          ),
+        ),
+        (
+          days: 14,
+          label: AppL10n.t('14 gündür temizim', 'Clean for 14 days'),
+          sub: AppL10n.t(
+            '2 haftalık seriyi taşı',
+            'Carry over your 2-week streak',
+          ),
+        ),
+      ];
 
-  static const List<String> _manifestoPresets = [
-    'Anlık hazlar için özsaygımı ve geleceğimi satmayacağım.',
-    'Zihnime, vaktime ve bedenime hakim olacağım.',
-    'Zor anlarda kaçmak yerine sorumluluk alıyorum.',
-  ];
+  List<String> get _manifestoPresets => AppL10n.isEnglish
+      ? const [
+          'I will not trade my self-respect and future for instant gratification.',
+          'I will master my mind, my time, and my body.',
+          'I take ownership instead of escaping when things get hard.',
+        ]
+      : const [
+          'Anlık hazlar için özsaygımı ve geleceğimi satmayacağım.',
+          'Zihnime, vaktime ve bedenime hakim olacağım.',
+          'Zor anlarda kaçmak yerine sorumluluk alıyorum.',
+        ];
 
   @override
   void initState() {
@@ -47,7 +87,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _moneyController = TextEditingController();
     _minutesController = TextEditingController();
     _manifestoController = TextEditingController(
-      text: widget.controller.manifesto,
+      text: widget.controller.localizedManifesto,
     );
   }
 
@@ -68,7 +108,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String get _resolvedAddictionName {
     final name = _addictionController.text.trim();
-    return name.isEmpty ? 'Hedefim' : name;
+    return name.isEmpty ? AppL10n.t('Hedefim', 'My Goal') : name;
   }
 
   double get _resolvedDailyMoney {
@@ -78,6 +118,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   int get _resolvedDailyMinutes {
     return int.tryParse(_minutesController.text.trim()) ?? 0;
+  }
+
+  void _toggleLanguage() {
+    HapticFeedback.selectionClick();
+    final nextCode = AppL10n.isEnglish ? 'tr' : 'en';
+    widget.controller.setLanguageCode(nextCode);
+    if (!_manifestoEdited) {
+      _manifestoController.text = widget.controller.localizedManifesto;
+    }
+    setState(() {});
   }
 
   Future<void> _pickCustomDate() async {
@@ -117,12 +167,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _finish() {
     widget.controller.completeOnboarding(
-      addictionName: _resolvedAddictionName,
+      addictionName: _addictionController.text.trim().isEmpty
+          ? null
+          : _addictionController.text.trim(),
       dailyMoneyCost: _resolvedDailyMoney,
       dailyMinutesSpent: _resolvedDailyMinutes,
       streakStart: _resolvedStartDate,
       triggers: _selectedTriggers.toList(),
-      manifesto: _manifestoController.text,
+      manifesto: _manifestoEdited
+          ? _manifestoController.text
+          : widget.controller.manifesto,
     );
   }
 
@@ -201,7 +255,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 color: GtdColors.accent,
                               ),
                             ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Row(
                               children: List.generate(_totalSteps, (i) {
@@ -224,7 +278,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               }),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            onTap: _toggleLanguage,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: GtdColors.surfaceElevated,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: GtdColors.borderSubtle,
+                                ),
+                              ),
+                              child: Text(
+                                AppL10n.isEnglish ? 'EN' : 'TR',
+                                style: GtdText.mono(
+                                  size: 10.5,
+                                  weight: FontWeight.w700,
+                                  color: GtdColors.accent,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
                           TextButton(
                             onPressed: _finish,
                             style: TextButton.styleFrom(
@@ -236,9 +316,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            child: const Text(
-                              'Atla',
-                              style: TextStyle(fontSize: 12),
+                            child: Text(
+                              AppL10n.t('Atla', 'Skip'),
+                              style: const TextStyle(fontSize: 12),
                             ),
                           ),
                         ],
@@ -248,7 +328,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 240),
                           child: SingleChildScrollView(
-                            key: ValueKey<int>(_step),
+                            key: ValueKey<String>(
+                              '$_step-${AppL10n.isEnglish}',
+                            ),
                             child: _buildStep(),
                           ),
                         ),
@@ -268,7 +350,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             elevation: 0,
                           ),
                           child: Text(
-                            _step < _totalSteps - 1 ? 'DEVAM ET' : 'BAŞLA',
+                            _step < _totalSteps - 1
+                                ? AppL10n.t('DEVAM ET', 'CONTINUE')
+                                : AppL10n.t('BAŞLA', 'GET STARTED'),
                             style: GtdText.label(
                               size: 12,
                               color: GtdColors.bg,
@@ -295,12 +379,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ADIM 01 / 04',
+            AppL10n.t('ADIM 01 / 04', 'STEP 01 / 04'),
             style: GtdText.label(color: GtdColors.accent),
           ),
           const SizedBox(height: 12),
           Text(
-            'Neyi bırakmak istiyorsun?',
+            AppL10n.t(
+              'Neyi bırakmak istiyorsun?',
+              'What do you want to quit?',
+            ),
             style: GtdText.display(
               size: 30,
               letterSpacing: -0.8,
@@ -308,9 +395,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'İlk sayacını seç ya da kendi hedefini yaz. İstersen sonra birden fazla sayaç ekleyebilirsin.',
-            style: TextStyle(
+          Text(
+            AppL10n.t(
+              'İlk sayacını seç ya da kendi hedefini yaz. İstersen sonra birden fazla sayaç ekleyebilirsin.',
+              'Pick your first counter or type your own goal. You can add more counters anytime.',
+            ),
+            style: const TextStyle(
               fontSize: 14,
               color: GtdColors.textSecondary,
               height: 1.5,
@@ -321,12 +411,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             spacing: 8,
             runSpacing: 8,
             children: kAddictionPresets.map((preset) {
+              final display = AppL10n.translateAddictionPreset(preset);
               final selected =
-                  currentText.toLowerCase() == preset.toLowerCase();
+                  currentText.toLowerCase() == preset.toLowerCase() ||
+                      currentText.toLowerCase() == display.toLowerCase();
               return GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _addictionController.text = preset);
+                  setState(() => _addictionController.text = display);
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
@@ -346,7 +438,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                   child: Text(
-                    preset,
+                    display,
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
@@ -366,12 +458,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onChanged: (_) => setState(() {}),
             style: const TextStyle(fontSize: 14, color: GtdColors.textPrimary),
             decoration: gtdInputDecoration(
-              'Veya kendi hedefini yaz (örn. Bahis, Kahve, Reels)',
+              AppL10n.t(
+                'Veya kendi hedefini yaz (örn. Bahis, Kahve, Reels)',
+                'Or type your own goal (e.g. Betting, Coffee, Reels)',
+              ),
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            'TASARRUF HESABI (İSTEĞE BAĞLI)',
+            AppL10n.t(
+              'TASARRUF HESABI (İSTEĞE BAĞLI)',
+              'SAVINGS TRACKER (OPTIONAL)',
+            ),
             style: GtdText.label(size: 10, letterSpacing: 1.4),
           ),
           const SizedBox(height: 8),
@@ -390,7 +488,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     fontSize: 13.5,
                     color: GtdColors.textPrimary,
                   ),
-                  decoration: gtdInputDecoration('Günlük TL (örn. 90)'),
+                  decoration: gtdInputDecoration(
+                    AppL10n.t('Günlük TL (örn. 90)', 'Daily cost (e.g. 10)'),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -403,7 +503,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     fontSize: 13.5,
                     color: GtdColors.textPrimary,
                   ),
-                  decoration: gtdInputDecoration('Günlük dk (örn. 60)'),
+                  decoration: gtdInputDecoration(
+                    AppL10n.t('Günlük dk (örn. 60)', 'Daily min (e.g. 60)'),
+                  ),
                 ),
               ),
             ],
@@ -417,12 +519,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ADIM 02 / 04',
+            AppL10n.t('ADIM 02 / 04', 'STEP 02 / 04'),
             style: GtdText.label(color: GtdColors.accent),
           ),
           const SizedBox(height: 12),
           Text(
-            'Başlangıç tarihin ne?',
+            AppL10n.t('Başlangıç tarihin ne?', 'When did you start?'),
             style: GtdText.display(
               size: 30,
               letterSpacing: -0.8,
@@ -431,7 +533,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '$_resolvedAddictionName için zaten birkaç gündür temizsen serini sıfırlamadan doğrudan taşıyabilirsin.',
+            AppL10n.t(
+              '$_resolvedAddictionName için zaten birkaç gündür temizsen serini sıfırlamadan doğrudan taşıyabilirsin.',
+              'If you are already clean on $_resolvedAddictionName, bring your existing streak right over.',
+            ),
             style: const TextStyle(
               fontSize: 14,
               color: GtdColors.textSecondary,
@@ -522,8 +627,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Expanded(
                     child: Text(
                       _customStartDate == null
-                          ? 'Takvimden özel tarih seç'
-                          : 'Seçilen tarih: ${_formatDate(_customStartDate!)}',
+                          ? AppL10n.t(
+                              'Takvimden özel tarih seç',
+                              'Pick a custom date from calendar',
+                            )
+                          : AppL10n.t(
+                              'Seçilen tarih: ${_formatDate(_customStartDate!)}',
+                              'Selected date: ${_formatDate(_customStartDate!)}',
+                            ),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -544,16 +655,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     if (_step == 2) {
+      final selectedDisplay =
+          _selectedTriggers.map(AppL10n.translateTrigger).join(', ');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ADIM 03 / 04',
+            AppL10n.t('ADIM 03 / 04', 'STEP 03 / 04'),
             style: GtdText.label(color: GtdColors.accent),
           ),
           const SizedBox(height: 12),
           Text(
-            'Seni en çok ne tetikliyor?',
+            AppL10n.t(
+              'Seni en çok ne tetikliyor?',
+              'What triggers you the most?',
+            ),
             style: GtdText.display(
               size: 30,
               letterSpacing: -0.8,
@@ -561,9 +677,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Tetikleyiciyi tanımak önlem almayı kolaylaştırır. Birden fazla seçebilirsin.',
-            style: TextStyle(
+          Text(
+            AppL10n.t(
+              'Tetikleyiciyi tanımak önlem almayı kolaylaştırır. Birden fazla seçebilirsin.',
+              'Knowing your triggers makes prevention easier. Select as many as apply.',
+            ),
+            style: const TextStyle(
               fontSize: 14,
               color: GtdColors.textSecondary,
               height: 1.5,
@@ -604,7 +723,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                   child: Text(
-                    trigger,
+                    AppL10n.translateTrigger(trigger),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -631,7 +750,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Seçtiğin tetikleyiciler (${_selectedTriggers.join(', ')}) Ayarlar bölümünde izlenir; istediğin zaman değiştirebilirsin.',
+                    AppL10n.t(
+                      'Seçtiğin tetikleyiciler ($selectedDisplay) Ayarlar bölümünde izlenir; istediğin zaman değiştirebilirsin.',
+                      'Selected triggers ($selectedDisplay) are tracked in Settings and can be edited anytime.',
+                    ),
                     style: const TextStyle(
                       fontSize: 12,
                       color: GtdColors.textSecondary,
@@ -650,12 +772,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'ADIM 04 / 04',
+          AppL10n.t('ADIM 04 / 04', 'STEP 04 / 04'),
           style: GtdText.label(color: GtdColors.accent),
         ),
         const SizedBox(height: 12),
         Text(
-          'Neden başlıyorsun?',
+          AppL10n.t('Neden başlıyorsun?', 'Why are you starting?'),
           style: GtdText.display(
             size: 30,
             letterSpacing: -0.8,
@@ -663,9 +785,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Zorlandığın anda ekranı açtığında seni durduracak en net sebebi yaz.',
-          style: TextStyle(
+        Text(
+          AppL10n.t(
+            'Zorlandığın anda ekranı açtığında seni durduracak en net sebebi yaz.',
+            'Write the clearest reason that will stop you when urges hit.',
+          ),
+          style: const TextStyle(
             fontSize: 14,
             color: GtdColors.textSecondary,
             height: 1.5,
@@ -675,17 +800,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         TextField(
           controller: _manifestoController,
           maxLines: 4,
+          onChanged: (_) => _manifestoEdited = true,
           style: const TextStyle(
             fontSize: 15,
             color: GtdColors.textPrimary,
             height: 1.55,
           ),
           decoration: gtdInputDecoration(
-            'Kendine verdiğin sözü buraya yaz...',
+            AppL10n.t(
+              'Kendine verdiğin sözü buraya yaz...',
+              'Write your commitment to yourself here...',
+            ),
           ),
         ),
         const SizedBox(height: 16),
-        Text('HAZIR SEÇENEKLER', style: GtdText.label(size: 10)),
+        Text(
+          AppL10n.t('HAZIR SEÇENEKLER', 'QUICK PRESETS'),
+          style: GtdText.label(size: 10),
+        ),
         const SizedBox(height: 10),
         ..._manifestoPresets.map((line) {
           return Padding(
@@ -693,7 +825,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: InkWell(
               onTap: () {
                 HapticFeedback.selectionClick();
-                setState(() => _manifestoController.text = line);
+                setState(() {
+                  _manifestoController.text = line;
+                  _manifestoEdited = true;
+                });
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(
