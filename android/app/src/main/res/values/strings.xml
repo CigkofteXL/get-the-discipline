@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="device_admin_label">Get The Discipline Uninstall Protection</string>
-    <string name="device_admin_description">Prevents one-tap uninstall during urges while Strict Mode is active. Only the lock-screen policy is declared so Android and Xiaomi devices list the app under Device Admin; the app never wipes your device, changes your password, or accesses personal data.</string>
+    <string name="device_admin_description">Prevents one-tap uninstall during urges while Strict Mode is active. Only the lock-screen policy is declared so Android and Xiaomi devices list the app as an admin; the app never wipes your device, changes your password, or accesses personal data.</string>
     <string name="accessibility_service_label">Get The Discipline Strict Mode</string>
-    <string name="accessibility_service_description">Used only while Strict Mode or Scheduled Lock is active to block your selected escape apps and prevent uninstalling or disabling permissions before the lock ends. No data is ever collected or sent off-device.</string>
+    <string name="accessibility_service_description">Used only while Strict Mode or Scheduled Lock is active to block your selected apps and prevent uninstalling or disabling permissions before the cooldown ends. No data is ever collected or sent.</string>
     <string name="panic_tile_label">GTD Panic Mode</string>
 </resources>
