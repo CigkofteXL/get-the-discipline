@@ -145,7 +145,7 @@ class NativeBridge {
   }
 
   Future<void> setLanguageCode(String code) async {
-    await _invokeBool('setLanguageCode', {'code': code});
+    await _invokeBool('setLanguageCode', {'languageCode': code});
   }
 
   Future<bool> consumePendingPanicLaunch() =>
@@ -190,7 +190,7 @@ class NativeBridge {
       _invokeBool('openExternalUrl', {'url': url});
 
   Future<AppVersionInfo> getAppVersion() async {
-    const fallback = AppVersionInfo(versionName: '1.5.0', versionCode: 10);
+    const fallback = AppVersionInfo(versionName: '1.5.1', versionCode: 11);
     if (!isSupported) return fallback;
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>(
@@ -198,9 +198,9 @@ class NativeBridge {
       );
       if (raw == null) return fallback;
       final name = (raw['versionName'] as String? ?? '').trim();
-      final code = (raw['versionCode'] as num?)?.toInt() ?? 10;
+      final code = (raw['versionCode'] as num?)?.toInt() ?? 11;
       return AppVersionInfo(
-        versionName: name.isEmpty ? '1.5.0' : name,
+        versionName: name.isEmpty ? '1.5.1' : name,
         versionCode: code,
       );
     } on PlatformException {
@@ -262,18 +262,12 @@ class NativeBridge {
       if (raw == null) return const StrictModeStatus.initial();
       final rawPackages = raw['blockedPackages'] as List<dynamic>? ?? const [];
       final enabled = raw['enabled'] as bool? ?? false;
-      final scheduleActive = (raw['scheduleActive'] ??
-          raw['scheduledActive']) as bool? ?? false;
-      final activeLabel = (raw['activeScheduleLabel'] ??
-          raw['activeScheduleName']) as String? ?? '';
-      final activeUntil = (raw['activeScheduleUntil'] ??
-          raw['activeScheduleEndLabel']) as String? ?? '';
       return StrictModeStatus(
         enabled: enabled,
         manualEnabled: raw['manualEnabled'] as bool? ?? enabled,
-        scheduleActive: scheduleActive,
-        activeScheduleLabel: activeLabel,
-        activeScheduleUntil: activeUntil,
+        scheduleActive: raw['scheduleActive'] as bool? ?? false,
+        activeScheduleLabel: raw['activeScheduleLabel'] as String? ?? '',
+        activeScheduleUntil: raw['activeScheduleUntil'] as String? ?? '',
         cooldownMinutes: (raw['cooldownMinutes'] as num?)?.toInt() ?? 720,
         unlockAtMillis: (raw['unlockAtMillis'] as num?)?.toInt() ?? 0,
         remainingUnlockSeconds:
