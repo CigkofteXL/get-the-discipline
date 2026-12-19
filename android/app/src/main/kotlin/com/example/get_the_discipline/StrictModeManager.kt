@@ -7,7 +7,56 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import org.json.JSONArray
+import java.util.Calendar
 import java.util.Locale
+
+data class StrictScheduleRule(
+    val id: String,
+    val label: String,
+    val startHour: Int,
+    val startMinute: Int,
+    val endHour: Int,
+    val endMinute: Int,
+    val days: Set<Int>, // ISO 1=Mon .. 7=Sun
+    val enabled: Boolean
+) {
+    val endFormatted: String
+        get() = String.format(Locale.US, "%02d:%02d", endHour, endMinute)
+
+    fun isActiveAt(cal: Calendar): Boolean {
+        if (!enabled) return false
+        val activeDays = if (days.isEmpty()) setOf(1, 2, 3, 4, 5, 6, 7) else days
+        val todayIso = calendarDayToIso(cal.get(Calendar.DAY_OF_WEEK))
+        val yesterdayIso = if (todayIso == 1) 7 else todayIso - 1
+
+        val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val startMinutes = startHour * 60 + startMinute
+        val endMinutes = endHour * 60 + endMinute
+
+        return when {
+            startMinutes == endMinutes -> todayIso in activeDays
+            startMinutes < endMinutes ->
+                todayIso in activeDays && nowMinutes >= startMinutes && nowMinutes < endMinutes
+            else ->
+                (todayIso in activeDays && nowMinutes >= startMinutes) ||
+                    (yesterdayIso in activeDays && nowMinutes < endMinutes)
+        }
+    }
+
+    companion object {
+        private fun calendarDayToIso(calendarDay: Int): Int = when (calendarDay) {
+            Calendar.MONDAY -> 1
+            Calendar.TUESDAY -> 2
+            Calendar.WEDNESDAY -> 3
+            Calendar.THURSDAY -> 4
+            Calendar.FRIDAY -> 5
+            Calendar.SATURDAY -> 6
+            Calendar.SUNDAY -> 7
+            else -> 1
+        }
+    }
+}
 
 object StrictModeManager {
     private const val PREFS_NAME = "gtd_native_prefs"
@@ -17,6 +66,7 @@ object StrictModeManager {
     private const val KEY_BLOCK_SETTINGS = "strict_block_settings"
     private const val KEY_BLOCKED_PACKAGES = "strict_blocked_packages"
     private const val KEY_BLOCKED_EVENTS = "strict_blocked_events"
+    private const val KEY_SCHEDULES_JSON = "strict_schedules_json"
 
     private const val DEFAULT_COOLDOWN_MINUTES = 720 // 12 saat
 
@@ -58,8 +108,61 @@ object StrictModeManager {
         }
     }
 
+    private fun parseSchedules(rawJson: String?): List<StrictScheduleRule> {
+        if (rawJson.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(rawJson)
+            val list = ArrayList<StrictScheduleRule>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "").trim()
+                if (id.isEmpty()) continue
+                val label = obj.optString("label", "Planlı Kilit").trim().ifEmpty { "Planlı Kilit" }
+                val startHour = obj.optInt("startHour", 23).coerceIn(0, 23)
+                val startMinute = obj.optInt("startMinute", 0).coerceIn(0, 59)
+                val endHour = obj.optInt("endHour", 6).coerceIn(0, 23)
+                val endMinute = obj.optInt("endMinute", 0).coerceIn(0, 59)
+                val enabled = obj.optBoolean("enabled", true)
+                val daysArr = obj.optJSONArray("days")
+                val days = mutableSetOf<Int>()
+                if (daysArr != null) {
+                    for (j in 0 until daysArr.length()) {
+                        val d = daysArr.optInt(j, -1)
+                        if (d in 1..7) days.add(d)
+                    }
+                }
+                list.add(
+                    StrictScheduleRule(
+                        id = id,
+                        label = label,
+                        startHour = startHour,
+                        startMinute = startMinute,
+                        endHour = endHour,
+                        endMinute = endMinute,
+                        days = days,
+                        enabled = enabled
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun getSchedules(context: Context): List<StrictScheduleRule> =
+        parseSchedules(prefs(context).getString(KEY_SCHEDULES_JSON, "[]"))
+
+    fun getActiveSchedule(context: Context): StrictScheduleRule? {
+        val now = Calendar.getInstance()
+        return getSchedules(context).firstOrNull { it.isActiveAt(now) }
+    }
+
+    fun isScheduleActiveNow(context: Context): Boolean =
+        getActiveSchedule(context) != null
+
     @Synchronized
-    fun isEffectivelyLocked(context: Context): Boolean {
+    fun isManualLocked(context: Context): Boolean {
         val p = prefs(context)
         val enabled = p.getBoolean(KEY_ENABLED, false)
         if (!enabled) return false
@@ -74,9 +177,29 @@ object StrictModeManager {
         return true
     }
 
+    @Synchronized
+    fun isEffectivelyLocked(context: Context): Boolean =
+        isManualLocked(context) || isScheduleActiveNow(context)
+
     fun isUnlockCountdownActive(context: Context): Boolean {
-        if (!isEffectivelyLocked(context)) return false
+        if (!isManualLocked(context)) return false
         return prefs(context).getLong(KEY_UNLOCK_AT, 0L) > 0L
+    }
+
+    @Synchronized
+    fun syncSchedules(context: Context, schedulesJson: String): Boolean {
+        val incoming = parseSchedules(schedulesJson)
+        val activeNow = getActiveSchedule(context)
+        if (activeNow != null) {
+            val stillPresentAndEnabled = incoming.any {
+                it.id == activeNow.id && it.enabled
+            }
+            if (!stillPresentAndEnabled) {
+                return false
+            }
+        }
+        prefs(context).edit().putString(KEY_SCHEDULES_JSON, schedulesJson).apply()
+        return true
     }
 
     fun getCooldownMinutes(context: Context): Int =
@@ -107,7 +230,7 @@ object StrictModeManager {
     }
 
     fun getRemainingUnlockSeconds(context: Context): Long {
-        if (!isEffectivelyLocked(context)) return 0L
+        if (!isManualLocked(context)) return 0L
         val unlockAt = prefs(context).getLong(KEY_UNLOCK_AT, 0L)
         if (unlockAt <= 0L) return 0L
         val diffMs = unlockAt - System.currentTimeMillis()
@@ -184,7 +307,7 @@ object StrictModeManager {
 
     @Synchronized
     fun requestUnlock(context: Context): Boolean {
-        if (!isEffectivelyLocked(context)) return false
+        if (!isManualLocked(context)) return false
         val p = prefs(context)
         if (p.getLong(KEY_UNLOCK_AT, 0L) > 0L) return true
         val unlockAt = System.currentTimeMillis() + getCooldownMinutes(context) * 60_000L
@@ -194,7 +317,7 @@ object StrictModeManager {
 
     @Synchronized
     fun cancelUnlock(context: Context): Boolean {
-        if (!isEffectivelyLocked(context)) return false
+        if (!isManualLocked(context)) return false
         prefs(context).edit().putLong(KEY_UNLOCK_AT, 0L).apply()
         return true
     }
@@ -215,12 +338,19 @@ object StrictModeManager {
     }
 
     fun getStatusMap(context: Context): Map<String, Any> {
-        val locked = isEffectivelyLocked(context)
+        val manualLocked = isManualLocked(context)
+        val activeSchedule = getActiveSchedule(context)
+        val scheduleActive = activeSchedule != null
+        val locked = manualLocked || scheduleActive
         val p = prefs(context)
-        val unlockAt = if (locked) p.getLong(KEY_UNLOCK_AT, 0L) else 0L
+        val unlockAt = if (manualLocked) p.getLong(KEY_UNLOCK_AT, 0L) else 0L
         val remainingSec = getRemainingUnlockSeconds(context)
         return mapOf(
             "enabled" to locked,
+            "manualEnabled" to manualLocked,
+            "scheduleActive" to scheduleActive,
+            "activeScheduleLabel" to (activeSchedule?.label ?: ""),
+            "activeScheduleUntil" to (activeSchedule?.endFormatted ?: ""),
             "cooldownMinutes" to getCooldownMinutes(context),
             "unlockAtMillis" to unlockAt,
             "remainingUnlockSeconds" to remainingSec,
