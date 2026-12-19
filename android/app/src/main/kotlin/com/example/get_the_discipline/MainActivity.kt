@@ -80,8 +80,17 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "setLanguageCode" -> {
-                    val code = call.argument<String>("languageCode") ?: "system"
+                    val code = call.argument<String>("code") ?: "system"
                     NativeL10n.setLanguageCode(this, code)
+                    if (GtdVpnService.isRunning) {
+                        val refreshIntent = Intent(this, GtdVpnService::class.java).apply {
+                            action = GtdVpnService.ACTION_REFRESH_NOTIFICATION
+                        }
+                        try {
+                            startService(refreshIntent)
+                        } catch (_: Exception) {
+                        }
+                    }
                     result.success(true)
                 }
 
@@ -98,7 +107,7 @@ class MainActivity : FlutterActivity() {
                             try {
                                 sbm.requestAddTileService(
                                     ComponentName(this, GtdPanicTileService::class.java),
-                                    getString(R.string.panic_tile_label),
+                                    NativeL10n.t(this, "GTD Kriz Modu", "GTD Panic Mode"),
                                     Icon.createWithResource(this, R.drawable.ic_qs_panic),
                                     mainExecutor
                                 ) { statusCode ->
@@ -219,7 +228,7 @@ class MainActivity : FlutterActivity() {
                             @Suppress("DEPRECATION")
                             packageManager.getPackageInfo(packageName, 0)
                         }
-                        val versionName = info.versionName ?: "1.5.1"
+                        val versionName = info.versionName ?: "1.5.0"
                         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                             info.longVersionCode
                         } else {
@@ -235,8 +244,8 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Exception) {
                         result.success(
                             mapOf(
-                                "versionName" to "1.5.1",
-                                "versionCode" to 11L
+                                "versionName" to "1.5.0",
+                                "versionCode" to 10L
                             )
                         )
                     }
