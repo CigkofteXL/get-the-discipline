@@ -49,6 +49,15 @@ jobs:
       - name: Paketleri yükle
         run: flutter pub get
 
+      - name: İkon ve açılış ekranını üret
+        run: |
+          if [ -f assets/icon/app_icon.png ]; then
+            dart run flutter_launcher_icons
+            dart run flutter_native_splash:create
+          else
+            echo "assets/icon/app_icon.png henüz eklenmedi; varsayılan ikon kullanılacak."
+          fi
+
       - name: Testleri çalıştır
         run: flutter test --reporter expanded
 
