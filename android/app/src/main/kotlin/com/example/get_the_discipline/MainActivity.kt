@@ -79,6 +79,12 @@ class MainActivity : FlutterActivity() {
 
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "setLanguageCode" -> {
+                    val code = call.argument<String>("languageCode") ?: "system"
+                    NativeL10n.setLanguageCode(this, code)
+                    result.success(true)
+                }
+
                 "consumeInitialPanicRequest", "consumePendingPanicLaunch" -> {
                     val value = pendingOpenPanic
                     pendingOpenPanic = false
@@ -213,7 +219,7 @@ class MainActivity : FlutterActivity() {
                             @Suppress("DEPRECATION")
                             packageManager.getPackageInfo(packageName, 0)
                         }
-                        val versionName = info.versionName ?: "1.4.1"
+                        val versionName = info.versionName ?: "1.5.1"
                         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                             info.longVersionCode
                         } else {
@@ -229,8 +235,8 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Exception) {
                         result.success(
                             mapOf(
-                                "versionName" to "1.4.1",
-                                "versionCode" to 9L
+                                "versionName" to "1.5.1",
+                                "versionCode" to 11L
                             )
                         )
                     }
@@ -264,7 +270,11 @@ class MainActivity : FlutterActivity() {
                 "sendTestNotification" -> {
                     val title = call.argument<String>("title") ?: "Get The Discipline"
                     val body = call.argument<String>("body")
-                        ?: "Hatırlatıcı bildirimleri sorunsuz çalışıyor."
+                        ?: NativeL10n.t(
+                            this,
+                            "Hatırlatıcı bildirimleri sorunsuz çalışıyor.",
+                            "Reminder notifications are working properly."
+                        )
                     val shown = ReminderScheduler.showNotification(this, 1999, title, body)
                     result.success(shown)
                 }
