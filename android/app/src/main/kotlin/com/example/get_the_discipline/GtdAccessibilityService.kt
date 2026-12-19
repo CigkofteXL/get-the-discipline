@@ -51,7 +51,12 @@ class GtdAccessibilityService : AccessibilityService() {
             lastActionAt = now
             StrictModeManager.incrementBlockedEvents(this)
             performGlobalAction(GLOBAL_ACTION_HOME)
-            showRateLimitedToast(now, buildLockedMessage("Bu uygulama kilitli."))
+            showRateLimitedToast(
+                now,
+                buildLockedMessage(
+                    NativeL10n.t(this, "Bu uygulama kilitli.", "This app is locked.")
+                )
+            )
             return
         }
 
@@ -100,7 +105,13 @@ class GtdAccessibilityService : AccessibilityService() {
             if (isDateTimeClass || isDateTimeText) {
                 blockTamper(
                     now,
-                    buildLockedMessage("Koruma aktifken tarih ve saat değiştirilemez.")
+                    buildLockedMessage(
+                        NativeL10n.t(
+                            this,
+                            "Koruma aktifken tarih ve saat değiştirilemez.",
+                            "Date and time cannot be changed while protection is active."
+                        )
+                    )
                 )
                 return
             }
@@ -112,7 +123,12 @@ class GtdAccessibilityService : AccessibilityService() {
         val isInstallerPkg = pkg.contains("packageinstaller")
         val hasTamperKeyword = TAMPER_KEYWORDS.any { normalized.contains(it) }
         if (isInstallerPkg || hasTamperKeyword) {
-            blockTamper(now, buildLockedMessage("Katı Mod aktif."))
+            blockTamper(
+                now,
+                buildLockedMessage(
+                    NativeL10n.t(this, "Katı Mod aktif.", "Strict Mode is active.")
+                )
+            )
         }
     }
 
@@ -128,18 +144,30 @@ class GtdAccessibilityService : AccessibilityService() {
 
     private fun buildLockedMessage(prefix: String): String {
         if (StrictModeManager.isManualLocked(this)) {
-            val remaining = StrictModeManager.formatRemainingTurkish(this)
+            val remaining = StrictModeManager.formatRemaining(this)
             return if (remaining.isNotEmpty()) {
-                "$prefix Açılmaya $remaining kaldı."
+                NativeL10n.t(
+                    this,
+                    "$prefix Açılmaya $remaining kaldı.",
+                    "$prefix Unlocks in $remaining."
+                )
             } else {
-                "$prefix Kapatmak için uygulamadan soğuma süresini başlat."
+                NativeL10n.t(
+                    this,
+                    "$prefix Kapatmak için uygulamadan soğuma süresini başlat.",
+                    "$prefix Start the cooldown in the app to unlock."
+                )
             }
         }
         val activeSchedule = StrictModeManager.findActiveSchedule(this)
         if (activeSchedule != null) {
-            return "$prefix Planlı kilit (${activeSchedule.name}) ${activeSchedule.endLabel}'e kadar aktif."
+            return NativeL10n.t(
+                this,
+                "$prefix Planlı kilit (${activeSchedule.name}) ${activeSchedule.endLabel}'e kadar aktif.",
+                "$prefix Scheduled lock (${activeSchedule.name}) active until ${activeSchedule.endLabel}."
+            )
         }
-        return "$prefix Katı Mod aktif."
+        return NativeL10n.t(this, "$prefix Katı Mod aktif.", "$prefix Strict Mode is active.")
     }
 
     private fun showRateLimitedToast(now: Long, message: String) {
