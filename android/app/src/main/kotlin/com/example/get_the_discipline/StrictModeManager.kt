@@ -113,9 +113,8 @@ object StrictModeManager {
         }
     }
 
-    private fun parseSchedulesJson(context: Context, rawJson: String): List<NativeStrictSchedule> {
+    private fun parseSchedulesJson(rawJson: String): List<NativeStrictSchedule> {
         if (rawJson.isBlank()) return emptyList()
-        val defaultName = NativeL10n.t(context, "Planlı Kilit", "Scheduled Lock")
         return try {
             val arr = JSONArray(rawJson)
             val list = ArrayList<NativeStrictSchedule>(arr.length())
@@ -123,13 +122,9 @@ object StrictModeManager {
                 val obj = arr.optJSONObject(i) ?: continue
                 val id = obj.optString("id", "").trim()
                 if (id.isEmpty()) continue
-                val labelRaw = obj.optString("label", "").trim()
-                val nameRaw = obj.optString("name", "").trim()
-                val name = when {
-                    labelRaw.isNotEmpty() -> labelRaw
-                    nameRaw.isNotEmpty() -> nameRaw
-                    else -> defaultName
-                }
+                val rawLabel = obj.optString("label", "").trim()
+                    .ifEmpty { obj.optString("name", "").trim() }
+                    .ifEmpty { "Planlı Kilit" }
                 val daysArr = obj.optJSONArray("days")
                 val days = mutableSetOf<Int>()
                 if (daysArr != null) {
@@ -141,7 +136,7 @@ object StrictModeManager {
                 list.add(
                     NativeStrictSchedule(
                         id = id,
-                        name = name,
+                        name = rawLabel,
                         startHour = obj.optInt("startHour", 19).coerceIn(0, 23),
                         startMinute = obj.optInt("startMinute", 0).coerceIn(0, 59),
                         endHour = obj.optInt("endHour", 21).coerceIn(0, 23),
@@ -159,7 +154,7 @@ object StrictModeManager {
 
     fun getSchedules(context: Context): List<NativeStrictSchedule> {
         val raw = prefs(context).getString(KEY_SCHEDULES_JSON, "[]") ?: "[]"
-        return parseSchedulesJson(context, raw)
+        return parseSchedulesJson(raw)
     }
 
     fun findActiveSchedule(
@@ -178,7 +173,7 @@ object StrictModeManager {
     @Synchronized
     fun syncSchedules(context: Context, schedulesJson: String): Boolean {
         val now = System.currentTimeMillis()
-        val incoming = parseSchedulesJson(context, schedulesJson)
+        val incoming = parseSchedulesJson(schedulesJson)
         val currentlyActive = getSchedules(context).filter { it.isActiveAt(now) }
 
         // Prevent disabling or deleting a schedule that is currently active
@@ -259,8 +254,7 @@ object StrictModeManager {
         val hours = total / 3600L
         val mins = (total % 3600L) / 60L
         val secs = total % 60L
-        val en = NativeL10n.isEnglish(context)
-        return if (en) {
+        return if (NativeL10n.isEnglish(context)) {
             when {
                 hours > 0L -> if (mins > 0L) "${hours}h ${mins}m" else "${hours}h"
                 mins > 0L -> if (secs > 0L) "${mins}m ${secs}s" else "${mins}m"
@@ -420,7 +414,11 @@ object StrictModeManager {
             byPackage[lower] = if (label.isNotEmpty()) label else pkg
         }
 
-        val sortLocale = if (NativeL10n.isEnglish(context)) Locale.US else Locale.forLanguageTag("tr")
+        val sortLocale = if (NativeL10n.isEnglish(context)) {
+            Locale.US
+        } else {
+            Locale.forLanguageTag("tr")
+        }
         return byPackage.entries
             .sortedBy { it.value.lowercase(sortLocale) }
             .map { mapOf("package" to it.key, "name" to it.value) }
