@@ -117,45 +117,50 @@ class WeeklyDisciplineScore {
     required this.taskScore,
     required this.focusScore,
     required this.cleanScore,
-    required this.weeklyTasksCompleted,
-    required this.weeklyTaskTarget,
-    required this.weeklyFocusMinutes,
-    required this.weeklyCleanDays,
+    required this.completedTasksLast7Days,
+    required this.possibleTasksLast7Days,
+    required this.focusMinutesLast7Days,
+    required this.cleanDaysLast7Days,
   });
 
   final int totalScore;
-  final int taskScore;
-  final int focusScore;
-  final int cleanScore;
-  final int weeklyTasksCompleted;
-  final int weeklyTaskTarget;
-  final int weeklyFocusMinutes;
-  final int weeklyCleanDays;
+  final int taskScore; // max 45
+  final int focusScore; // max 30
+  final int cleanScore; // max 25
+  final int completedTasksLast7Days;
+  final int possibleTasksLast7Days;
+  final int focusMinutesLast7Days;
+  final int cleanDaysLast7Days;
 
   String get gradeLabel {
-    if (totalScore >= 85) return 'DEMİR İRADE';
-    if (totalScore >= 70) return 'SAĞLAM';
+    if (totalScore >= 85) return 'ÇELİK İRADE';
+    if (totalScore >= 70) return 'DİSİPLİNLİ';
     if (totalScore >= 50) return 'GELİŞİYOR';
-    if (totalScore >= 25) return 'DAĞINIK';
+    if (totalScore >= 25) return 'ISINIYOR';
     return 'BAŞLANGIÇ';
   }
 }
 
-class HeatmapDayCell {
-  const HeatmapDayCell({
+class HeatmapDay {
+  const HeatmapDay({
     required this.date,
-    required this.tasksDone,
+    required this.dayKey,
+    required this.completedTasks,
     required this.totalTasks,
     required this.focusMinutes,
-    required this.intensity,
+    required this.level,
+    required this.isToday,
+    required this.isFuture,
   });
 
   final DateTime date;
-  final int tasksDone;
+  final String dayKey;
+  final int completedTasks;
   final int totalTasks;
   final int focusMinutes;
-  /// 0 (none) to 4 (full discipline)
-  final int intensity;
+  final int level; // 0..4
+  final bool isToday;
+  final bool isFuture;
 }
 
 String normalizeTaskCategory(String raw) {
@@ -321,74 +326,75 @@ class DisciplineTask {
     required this.category,
     required this.xp,
     this.isDone = false,
-    List<String>? completedDates,
+    Set<String>? completedDays,
     this.bestStreak = 0,
-  }) : completedDates = completedDates ?? [];
+  }) : completedDays = completedDays ?? <String>{};
 
   final String id;
   final String title;
   String category;
   final int xp;
   bool isDone;
-  List<String> completedDates;
+  final Set<String> completedDays;
   int bestStreak;
 
-  bool isDoneOn(String dayKey) => completedDates.contains(dayKey);
+  bool completedOn(DateTime date) =>
+      completedDays.contains(GtdSnapshot.dayKeyOf(date));
 
   int currentStreakAt(DateTime now) {
-    if (completedDates.isEmpty) return 0;
-    final dateSet = completedDates.toSet();
     final today = DateTime(now.year, now.month, now.day);
     final todayKey = GtdSnapshot.dayKeyOf(today);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final yesterdayKey = GtdSnapshot.dayKeyOf(yesterday);
 
-    DateTime cursor = dateSet.contains(todayKey)
-        ? today
-        : today.subtract(const Duration(days: 1));
+    DateTime cursor;
+    if (completedDays.contains(todayKey)) {
+      cursor = today;
+    } else if (completedDays.contains(yesterdayKey)) {
+      cursor = yesterday;
+    } else {
+      return 0;
+    }
 
     int streak = 0;
-    while (dateSet.contains(GtdSnapshot.dayKeyOf(cursor))) {
+    while (streak < 3650 && completedDays.contains(GtdSnapshot.dayKeyOf(cursor))) {
       streak += 1;
       cursor = cursor.subtract(const Duration(days: 1));
     }
     return streak;
   }
 
-  int bestStreakAt(DateTime now) {
-    final current = currentStreakAt(now);
-    return current > bestStreak ? current : bestStreak;
+  Map<String, dynamic> toJson() {
+    final sortedDays = completedDays.toList()..sort();
+    return {
+      'id': id,
+      'title': title,
+      'category': category,
+      'xp': xp,
+      'isDone': isDone,
+      'completedDays': sortedDays,
+      'bestStreak': bestStreak,
+    };
   }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'category': category,
-        'xp': xp,
-        'isDone': isDone,
-        'completedDates': completedDates,
-        'bestStreak': bestStreak,
-      };
 
   factory DisciplineTask.fromJson(Map<String, dynamic> json) {
     final rawCategory = json['category'] as String? ?? 'İrade';
-    final rawDates = json['completedDates'] as List<dynamic>?;
-    final parsedDates = rawDates == null
-        ? <String>[]
-        : rawDates
-            .map((e) => e.toString().trim())
-            .where((e) => e.isNotEmpty)
-            .toSet()
-            .toList()
-      ..sort();
-    final parsedDone = json['isDone'] as bool? ?? false;
+    final rawDays = json['completedDays'] as List<dynamic>?;
+    final parsedDays = <String>{};
+    if (rawDays != null) {
+      for (final item in rawDays) {
+        final key = item.toString().trim();
+        if (key.isNotEmpty) parsedDays.add(key);
+      }
+    }
     final parsedBest = (json['bestStreak'] as num?)?.toInt() ?? 0;
-
     return DisciplineTask(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       category: normalizeTaskCategory(rawCategory),
       xp: (json['xp'] as num?)?.toInt() ?? 20,
-      isDone: parsedDone,
-      completedDates: parsedDates,
+      isDone: json['isDone'] as bool? ?? false,
+      completedDays: parsedDays,
       bestStreak: parsedBest < 0 ? 0 : parsedBest,
     );
   }
@@ -611,7 +617,7 @@ class GtdSnapshot {
     required this.disciplineXp,
     required this.urgesConquered,
     required this.focusMinutesToday,
-    Map<String, int>? focusMinutesByDay,
+    Map<String, int>? dailyFocusMinutes,
     required this.lastActiveDayKey,
     required this.pledgeDayKey,
     required this.manifesto,
@@ -624,7 +630,7 @@ class GtdSnapshot {
     List<String>? panicActions,
     this.appPin = '',
     this.discreetMode = false,
-  })  : focusMinutesByDay = focusMinutesByDay ?? {},
+  })  : dailyFocusMinutes = dailyFocusMinutes ?? <String, int>{},
         reminders = reminders ?? defaultReminders(),
         panicActions = panicActions ?? List<String>.from(kDefaultPanicActions);
 
@@ -635,7 +641,7 @@ class GtdSnapshot {
   int disciplineXp;
   int urgesConquered;
   int focusMinutesToday;
-  Map<String, int> focusMinutesByDay;
+  Map<String, int> dailyFocusMinutes;
   String lastActiveDayKey;
   String pledgeDayKey;
   String manifesto;
@@ -687,7 +693,7 @@ class GtdSnapshot {
       disciplineXp: 0,
       urgesConquered: 0,
       focusMinutesToday: 0,
-      focusMinutesByDay: {},
+      dailyFocusMinutes: <String, int>{},
       lastActiveDayKey: dayKeyOf(now),
       pledgeDayKey: '',
       manifesto:
@@ -740,7 +746,7 @@ class GtdSnapshot {
         'disciplineXp': disciplineXp,
         'urgesConquered': urgesConquered,
         'focusMinutesToday': focusMinutesToday,
-        'focusMinutesByDay': focusMinutesByDay,
+        'dailyFocusMinutes': dailyFocusMinutes,
         'lastActiveDayKey': lastActiveDayKey,
         'pledgeDayKey': pledgeDayKey,
         'manifesto': manifesto,
@@ -765,7 +771,7 @@ class GtdSnapshot {
     final rawAddictions = json['addictions'] as List<dynamic>?;
     final rawReminders = json['reminders'] as List<dynamic>?;
     final rawPanicActions = json['panicActions'] as List<dynamic>?;
-    final rawFocusByDay = json['focusMinutesByDay'] as Map<String, dynamic>?;
+    final rawDailyFocus = json['dailyFocusMinutes'] as Map<String, dynamic>?;
 
     List<AddictionTracker> parsedAddictions = [];
     if (rawAddictions != null && rawAddictions.isNotEmpty) {
@@ -808,38 +814,12 @@ class GtdSnapshot {
         ? savedActiveId!
         : parsedAddictions.first.id;
 
-    final parsedLastDayKey =
-        json['lastActiveDayKey'] as String? ?? fallback.lastActiveDayKey;
-
     final parsedTasks = rawTasks == null
         ? fallback.tasks
         : rawTasks
             .whereType<Map<String, dynamic>>()
             .map(DisciplineTask.fromJson)
             .toList();
-
-    // Backfill completedDates if migrating from older snapshot where isDone was true.
-    for (final task in parsedTasks) {
-      if (task.isDone && !task.completedDates.contains(parsedLastDayKey)) {
-        task.completedDates.add(parsedLastDayKey);
-        if (task.bestStreak < 1) task.bestStreak = 1;
-      }
-    }
-
-    final parsedFocusByDay = <String, int>{};
-    if (rawFocusByDay != null) {
-      rawFocusByDay.forEach((key, value) {
-        final mins = (value as num?)?.toInt() ?? 0;
-        if (mins > 0) {
-          parsedFocusByDay[key] = mins;
-        }
-      });
-    }
-    final parsedFocusToday = (json['focusMinutesToday'] as num?)?.toInt() ?? 0;
-    if (parsedFocusToday > 0 &&
-        (parsedFocusByDay[parsedLastDayKey] ?? 0) < parsedFocusToday) {
-      parsedFocusByDay[parsedLastDayKey] = parsedFocusToday;
-    }
 
     final parsedCategories = rawCategories == null
         ? List<String>.from(kDefaultTaskCategories)
@@ -872,6 +852,16 @@ class GtdSnapshot {
             .where((e) => e.isNotEmpty)
             .toList();
 
+    final parsedDailyFocus = <String, int>{};
+    if (rawDailyFocus != null) {
+      rawDailyFocus.forEach((key, value) {
+        final mins = (value as num?)?.toInt() ?? 0;
+        if (key.trim().isNotEmpty && mins > 0) {
+          parsedDailyFocus[key.trim()] = mins;
+        }
+      });
+    }
+
     final rawPin = (json['appPin'] as String? ?? '').trim();
     final validPin = RegExp(r'^\d{4}$').hasMatch(rawPin) ? rawPin : '';
 
@@ -886,9 +876,10 @@ class GtdSnapshot {
       ),
       disciplineXp: (json['disciplineXp'] as num?)?.toInt() ?? 0,
       urgesConquered: (json['urgesConquered'] as num?)?.toInt() ?? 0,
-      focusMinutesToday: parsedFocusToday,
-      focusMinutesByDay: parsedFocusByDay,
-      lastActiveDayKey: parsedLastDayKey,
+      focusMinutesToday: (json['focusMinutesToday'] as num?)?.toInt() ?? 0,
+      dailyFocusMinutes: parsedDailyFocus,
+      lastActiveDayKey:
+          json['lastActiveDayKey'] as String? ?? fallback.lastActiveDayKey,
       pledgeDayKey: json['pledgeDayKey'] as String? ?? '',
       manifesto: json['manifesto'] as String? ?? fallback.manifesto,
       primaryTriggers: rawTriggers == null
