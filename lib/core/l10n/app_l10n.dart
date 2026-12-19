@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'package:flutter/widgets.dart';
 
 /// Lightweight, offline-first TR / EN localization helper.
 /// Supports 'system' (auto-detect), 'tr', and 'en'.
@@ -19,8 +19,9 @@ class AppL10n {
   static bool get isEnglish {
     if (_languageCode == 'en') return true;
     if (_languageCode == 'tr') return false;
-    final systemLang =
-        PlatformDispatcher.instance.locale.languageCode.toLowerCase();
+    final systemLang = WidgetsBinding
+        .instance.platformDispatcher.locale.languageCode
+        .toLowerCase();
     return systemLang != 'tr';
   }
 
