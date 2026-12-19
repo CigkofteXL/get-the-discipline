@@ -1,17 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
-
-const List<({String label, int minutes})> _kCooldownOptions = [
-  (label: '2 dk (Test)', minutes: 2),
-  (label: '1 sa', minutes: 60),
-  (label: '6 sa', minutes: 360),
-  (label: '12 sa', minutes: 720),
-  (label: '24 sa', minutes: 1440),
-];
 
 const List<({String name, String pkg})> _kEscapeAppPresets = [
   (name: 'Opera', pkg: 'com.opera.browser'),
@@ -26,20 +19,20 @@ const List<({String name, String pkg})> _kEscapeAppPresets = [
   (name: 'SuperVPN', pkg: 'com.jrzheng.supervpnfree'),
 ];
 
-const List<({int day, String label})> _kWeekdayOptions = [
-  (day: 1, label: 'Pzt'),
-  (day: 2, label: 'Sal'),
-  (day: 3, label: 'Çar'),
-  (day: 4, label: 'Per'),
-  (day: 5, label: 'Cum'),
-  (day: 6, label: 'Cmt'),
-  (day: 7, label: 'Paz'),
-];
+List<({String label, int minutes})> _cooldownOptions() => [
+      (label: AppL10n.t('2 dk (Test)', '2m (Test)'), minutes: 2),
+      (label: AppL10n.t('1 sa', '1h'), minutes: 60),
+      (label: AppL10n.t('6 sa', '6h'), minutes: 360),
+      (label: AppL10n.t('12 sa', '12h'), minutes: 720),
+      (label: AppL10n.t('24 sa', '24h'), minutes: 1440),
+    ];
 
 String _formatCooldownLabel(int minutes) {
-  if (minutes < 60) return '$minutes dk';
+  final en = AppL10n.isEnglish;
+  if (minutes < 60) return en ? '${minutes}m' : '$minutes dk';
   final h = minutes ~/ 60;
   final m = minutes % 60;
+  if (en) return m > 0 ? '${h}h ${m}m' : '$h ${h == 1 ? 'hour' : 'hours'}';
   return m > 0 ? '$h sa $m dk' : '$h saat';
 }
 
@@ -111,17 +104,25 @@ class _StrictModeCardState extends State<StrictModeCard>
     final s = c.strictMode;
 
     if (s.deviceAdminActive) {
-      if (c.isStrictModeLocked) {
+      if (s.enabled) {
         widget.onMessage(
-          'Katı Mod veya planlı kilit aktifken kaldırma koruması kapatılamaz.',
+          AppL10n.t(
+            'Katı Mod kilitliyken kaldırma koruması kapatılamaz. Kilit bitince tekrar dene.',
+            'Uninstall protection cannot be turned off while Strict Mode is locked.',
+          ),
         );
         return;
       }
       final confirm = await _showConfirmDialog(
-        title: 'KALDIRMA KORUMASINI KAPAT',
-        body:
-            'Cihaz Yöneticisi yetkisi kaldırılacak. Sonrasında uygulamayı normal şekilde silebilirsin.',
-        confirmLabel: 'Kapat',
+        title: AppL10n.t(
+          'KALDIRMA KORUMASINI KAPAT',
+          'DISABLE UNINSTALL PROTECTION',
+        ),
+        body: AppL10n.t(
+          'Cihaz Yöneticisi yetkisi kaldırılacak. Sonrasında uygulamayı normal şekilde silebilirsin.',
+          'Device Admin permission will be removed. You will then be able to uninstall the app normally.',
+        ),
+        confirmLabel: AppL10n.t('Kapat', 'Disable'),
       );
       if (confirm != true || !mounted) return;
       setState(() => _busy = true);
@@ -130,8 +131,11 @@ class _StrictModeCardState extends State<StrictModeCard>
       setState(() => _busy = false);
       widget.onMessage(
         removed
-            ? 'Cihaz Yöneticisi kaldırıldı.'
-            : 'Cihaz Yöneticisi kaldırılamadı; telefon ayarlarından kapatabilirsin.',
+            ? AppL10n.t('Cihaz Yöneticisi kaldırıldı.', 'Device Admin removed.')
+            : AppL10n.t(
+                'Cihaz Yöneticisi kaldırılamadı; telefon ayarlarından kapatabilirsin.',
+                'Could not remove Device Admin; you can disable it in phone settings.',
+              ),
       );
       return;
     }
@@ -146,37 +150,51 @@ class _StrictModeCardState extends State<StrictModeCard>
             side: const BorderSide(color: GtdColors.borderStrong),
           ),
           title: Text(
-            'KALDIRMA KORUMASI (CİHAZ YÖNETİCİSİ)',
+            AppL10n.t(
+              'KALDIRMA KORUMASI (CİHAZ YÖNETİCİSİ)',
+              'UNINSTALL PROTECTION (DEVICE ADMIN)',
+            ),
             style: GtdText.label(color: GtdColors.accent),
           ),
-          content: const SingleChildScrollView(
+          content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Katı Mod açıkken uygulamanın tek dokunuşla silinmesini engeller. Cihazı sıfırlama veya verilerine erişme yetkisi yoktur.',
-                  style: TextStyle(
+                  AppL10n.t(
+                    'Katı Mod açıkken uygulamanın tek dokunuşla silinmesini engeller. Cihazı sıfırlama veya verilerine erişme yetkisi yoktur.',
+                    'Prevents one-tap uninstall while Strict Mode is active. It has no permission to wipe your device or access your data.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
                     height: 1.5,
                   ),
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Text(
-                  'Nasıl açılır? (Android 13–15+ / HyperOS):',
-                  style: TextStyle(
+                  AppL10n.t(
+                    'Nasıl açılır? (Android 13–15+ / HyperOS):',
+                    'How to enable (Android 13–15+ / HyperOS):',
+                  ),
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: GtdColors.accent,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  '1) Önce "İzni Aç" butonuna bas. Sistem onay ekranı açılırsa kabul et (Xiaomi cihazlarda 10 sn geri sayım çıkabilir).\n'
-                  '2) "İzin verilmedi" derse "Uygulama Bilgileri"ne gir, sağ üst üç noktadan (⋮) veya sayfanın en altından "Kısıtlı ayarlara izin ver" seçeneğini aç.\n'
-                  '3) Geri dönüp tekrar "İzni Aç"a bas veya "Cihaz Yönetimi" kısayolundan Get The Discipline’i elle aktif et.',
-                  style: TextStyle(
+                  AppL10n.t(
+                    '1) Önce "İzni Aç" butonuna bas. Sistem onay ekranı açılırsa kabul et (Xiaomi cihazlarda 10 sn geri sayım çıkabilir).\n'
+                        '2) "İzin verilmedi" derse "Uygulama Bilgileri"ne gir, sağ üst üç noktadan (⋮) veya sayfanın en altından "Kısıtlı ayarlara izin ver" seçeneğini aç.\n'
+                        '3) Geri dönüp tekrar "İzni Aç"a bas veya "Cihaz Yönetimi" kısayolundan Get The Discipline’i elle aktif et.',
+                    '1) Tap "Grant Permission" first and confirm on the system dialog (Xiaomi may show a 10s countdown).\n'
+                        '2) If denied, open "App Info", tap the top-right menu (⋮) or scroll to the bottom and enable "Allow restricted settings".\n'
+                        '3) Return and tap "Grant Permission" again, or enable Get The Discipline manually via "Device Admin".',
+                  ),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: GtdColors.textMuted,
                     height: 1.45,
@@ -191,14 +209,14 @@ class _StrictModeCardState extends State<StrictModeCard>
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.textSecondary,
               ),
-              child: const Text('Uygulama Bilgileri'),
+              child: Text(AppL10n.t('Uygulama Bilgileri', 'App Info')),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop('admin_settings'),
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.accent,
               ),
-              child: const Text('Cihaz Yönetimi'),
+              child: Text(AppL10n.t('Cihaz Yönetimi', 'Device Admin')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop('request'),
@@ -210,9 +228,9 @@ class _StrictModeCardState extends State<StrictModeCard>
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                'İzni Aç',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppL10n.t('İzni Aç', 'Grant Permission'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -236,8 +254,14 @@ class _StrictModeCardState extends State<StrictModeCard>
     setState(() => _busy = false);
     widget.onMessage(
       granted
-          ? 'Kaldırma koruması (Cihaz Yöneticisi) aktif.'
-          : 'İzin verilmedi. Önce Uygulama Bilgileri → Kısıtlı ayarlara izin ver adımını dene.',
+          ? AppL10n.t(
+              'Kaldırma koruması (Cihaz Yöneticisi) aktif.',
+              'Uninstall protection (Device Admin) enabled.',
+            )
+          : AppL10n.t(
+              'İzin verilmedi. Önce Uygulama Bilgileri → Kısıtlı ayarlara izin ver adımını dene.',
+              'Permission denied. Try App Info → Allow restricted settings first.',
+            ),
     );
   }
 
@@ -245,16 +269,25 @@ class _StrictModeCardState extends State<StrictModeCard>
     final c = widget.controller;
     if (c.batteryOptimizationIgnored) {
       widget.onMessage(
-        'Pil kısıtlaması zaten kapalı. Arka plan servisleri korunuyor.',
+        AppL10n.t(
+          'Pil kısıtlaması zaten kapalı. Arka plan servisleri korunuyor.',
+          'Battery restriction is already disabled. Background services are protected.',
+        ),
       );
       return;
     }
     final proceed = await _showConfirmDialog(
-      title: 'PİL KISITLAMASINI KALDIR',
-      body:
-          'Xiaomi / HyperOS ve bazı Android cihazlar ekran kapandıktan sonra Erişilebilirlik ve yerel VPN servisini pil tasarrufuyla kapatabilir.\n\n'
-          'Açılan pencerede pil kısıtlamasını "Kısıtlama yok" / "İzin ver" olarak seçmen önerilir.',
-      confirmLabel: 'Ayarları Aç',
+      title: AppL10n.t(
+        'PİL KISITLAMASINI KALDIR',
+        'REMOVE BATTERY RESTRICTION',
+      ),
+      body: AppL10n.t(
+        'Xiaomi / HyperOS ve bazı Android cihazlar ekran kapandıktan sonra Erişilebilirlik ve yerel VPN servisini pil tasarrufuyla kapatabilir.\n\n'
+            'Açılan pencerede pil kısıtlamasını "Kısıtlama yok" / "İzin ver" olarak seçmen önerilir.',
+        'Some Android devices (including Xiaomi / HyperOS) kill Accessibility and local VPN services in the background to save battery.\n\n'
+            'Choose "No restrictions" / "Allow" in the dialog that opens.',
+      ),
+      confirmLabel: AppL10n.t('Ayarları Aç', 'Open Settings'),
       accentConfirm: true,
     );
     if (proceed != true || !mounted) return;
@@ -262,7 +295,10 @@ class _StrictModeCardState extends State<StrictModeCard>
     if (!mounted) return;
     if (!opened) {
       widget.onMessage(
-        'Pil ayarları açılamadı. Uygulama Bilgileri → Pil tasarrufu bölümünden "Kısıtlama yok" seçebilirsin.',
+        AppL10n.t(
+          'Pil ayarları açılamadı. Uygulama Bilgileri → Pil tasarrufu bölümünden "Kısıtlama yok" seçebilirsin.',
+          'Could not open battery settings. Set "No restrictions" in App Info → Battery.',
+        ),
       );
     }
   }
@@ -271,9 +307,12 @@ class _StrictModeCardState extends State<StrictModeCard>
     final c = widget.controller;
     final s = c.strictMode;
 
-    if (s.accessibilityActive && c.isStrictModeLocked) {
+    if (s.accessibilityActive && s.enabled) {
       widget.onMessage(
-        'Katı Mod veya planlı kilit aktifken erişilebilirlik servisi kapatılamaz.',
+        AppL10n.t(
+          'Katı Mod kilitliyken erişilebilirlik servisi kapatılamaz.',
+          'Accessibility service cannot be disabled while Strict Mode is locked.',
+        ),
       );
       return;
     }
@@ -288,38 +327,50 @@ class _StrictModeCardState extends State<StrictModeCard>
             side: const BorderSide(color: GtdColors.borderStrong),
           ),
           title: Text(
-            'ERİŞİLEBİLİRLİK İZNİ',
+            AppL10n.t('ERİŞİLEBİLİRLİK İZNİ', 'ACCESSIBILITY PERMISSION'),
             style: GtdText.label(color: GtdColors.accent),
           ),
-          content: const SingleChildScrollView(
+          content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Yalnızca Katı Mod veya Planlı Kilit aktifken iki şey yapar:\n'
-                  '• Seçtiğin kaçış uygulamalarının (tarayıcı, VPN, sosyal medya vb.) açılmasını engeller.\n'
-                  '• Koruma bitmeden Get The Discipline’in kaldırılmasını, durmaya zorlanmasını, verilerinin silinmesini veya saatin değiştirilmesini engeller.\n\n'
-                  'Hiçbir şifre, mesaj veya kişisel veri toplanmaz.',
-                  style: TextStyle(
+                  AppL10n.t(
+                    'Yalnızca Katı Mod veya Planlı Kilit aktifken iki şey yapar:\n'
+                        '• Seçtiğin uygulamaların (tarayıcı, sosyal medya, VPN vb.) açılmasını engeller.\n'
+                        '• Kilit bitmeden Get The Discipline’in kaldırılmasını, durmaya zorlanmasını, verilerinin silinmesini veya saatin değiştirilmesini engeller.\n\n'
+                        'Hiçbir şifre, mesaj veya kişisel veri toplanmaz.',
+                    'Active only during Strict Mode or Scheduled Lock:\n'
+                        '• Blocks opening your selected apps (browsers, social media, VPNs, etc.).\n'
+                        '• Prevents uninstalling, force-stopping, clearing data, or changing the system clock before the lock ends.\n\n'
+                        'No passwords, messages, or personal data are ever collected.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 13,
                     color: GtdColors.textSecondary,
                     height: 1.5,
                   ),
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Text(
-                  'Android 13+ (APK kurulumu) ipucu:',
-                  style: TextStyle(
+                  AppL10n.t(
+                    'Android 13+ (APK kurulumu) ipucu:',
+                    'Android 13+ (APK install) tip:',
+                  ),
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: GtdColors.accent,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Eğer "Kısıtlı ayar" uyarısı çıkarsa önce aşağıdaki butonla Uygulama Bilgileri ekranını aç, sağ üstteki üç noktaya (⋮) veya en alttaki "Kısıtlı ayarlara izin ver" satırına dokun; ardından Erişilebilirlik listesinde "Get The Discipline Katı Mod"u aç.',
-                  style: TextStyle(
+                  AppL10n.t(
+                    'Eğer "Kısıtlı ayar" uyarısı çıkarsa önce aşağıdaki butonla Uygulama Bilgileri ekranını aç, sağ üstteki üç noktaya (⋮) veya en alttaki "Kısıtlı ayarlara izin ver" satırına dokun; ardından Erişilebilirlik listesinde "Get The Discipline Katı Mod"u aç.',
+                    'If Android shows "Restricted setting", tap "App Info" below, open the top-right menu (⋮) or scroll down to enable "Allow restricted settings", then enable "Get The Discipline Strict Mode" in Accessibility.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: GtdColors.textMuted,
                     height: 1.45,
@@ -337,7 +388,7 @@ class _StrictModeCardState extends State<StrictModeCard>
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.accent,
               ),
-              child: const Text('Uygulama Bilgileri'),
+              child: Text(AppL10n.t('Uygulama Bilgileri', 'App Info')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -352,9 +403,9 @@ class _StrictModeCardState extends State<StrictModeCard>
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                'Erişilebilirlik Ayarları',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppL10n.t('Erişilebilirlik Ayarları', 'Accessibility Settings'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -371,11 +422,19 @@ class _StrictModeCardState extends State<StrictModeCard>
     if (!mounted) return;
     if (!ok) {
       widget.onMessage(
-        'Katı Mod kilitliyken soğuma süresi kısaltılamaz, yalnızca artırılabilir.',
+        AppL10n.t(
+          'Katı Mod kilitliyken soğuma süresi kısaltılamaz, yalnızca artırılabilir.',
+          'Cooldown cannot be shortened while Strict Mode is locked; it can only be increased.',
+        ),
       );
       return;
     }
-    widget.onMessage('Soğuma süresi ${_formatCooldownLabel(minutes)} yapıldı.');
+    widget.onMessage(
+      AppL10n.t(
+        'Soğuma süresi ${_formatCooldownLabel(minutes)} yapıldı.',
+        'Cooldown set to ${_formatCooldownLabel(minutes)}.',
+      ),
+    );
   }
 
   Future<void> _handleToggleBlockSettings(bool value) async {
@@ -384,7 +443,12 @@ class _StrictModeCardState extends State<StrictModeCard>
     final ok = await c.setStrictBlockSettings(value);
     if (!mounted) return;
     if (!ok) {
-      widget.onMessage('Koruma aktifken ayar kilidi kapatılamaz.');
+      widget.onMessage(
+        AppL10n.t(
+          'Katı Mod kilitliyken ayar koruması kapatılamaz.',
+          'Settings protection cannot be disabled while Strict Mode is locked.',
+        ),
+      );
     }
   }
 
@@ -396,9 +460,19 @@ class _StrictModeCardState extends State<StrictModeCard>
       final removed = await c.removeBlockedPackage(pkg);
       if (!mounted) return;
       if (!removed) {
-        widget.onMessage('Koruma aktifken engelli uygulama çıkarılamaz.');
+        widget.onMessage(
+          AppL10n.t(
+            'Katı Mod kilitliyken engelli uygulama çıkarılamaz.',
+            'Blocked apps cannot be removed while Strict Mode is locked.',
+          ),
+        );
       } else {
-        widget.onMessage('$name listeden çıkarıldı.');
+        widget.onMessage(
+          AppL10n.t(
+            '$name listeden çıkarıldı.',
+            '$name removed from blocklist.',
+          ),
+        );
       }
       return;
     }
@@ -406,7 +480,12 @@ class _StrictModeCardState extends State<StrictModeCard>
     if (!mounted) return;
     if (added) {
       _knownAppNames[pkg] = name;
-      widget.onMessage('$name engelli listeye eklendi.');
+      widget.onMessage(
+        AppL10n.t(
+          '$name engelli listeye eklendi.',
+          '$name added to blocklist.',
+        ),
+      );
     }
   }
 
@@ -414,34 +493,79 @@ class _StrictModeCardState extends State<StrictModeCard>
     final removed = await widget.controller.removeBlockedPackage(pkg);
     if (!mounted) return;
     if (!removed) {
-      widget.onMessage('Koruma aktifken engelli uygulama çıkarılamaz.');
+      widget.onMessage(
+        AppL10n.t(
+          'Katı Mod kilitliyken engelli uygulama çıkarılamaz.',
+          'Blocked apps cannot be removed while Strict Mode is locked.',
+        ),
+      );
       return;
     }
-    widget.onMessage('${_displayNameFor(pkg)} listeden çıkarıldı.');
+    widget.onMessage(
+      AppL10n.t(
+        '${_displayNameFor(pkg)} listeden çıkarıldı.',
+        '${_displayNameFor(pkg)} removed from blocklist.',
+      ),
+    );
   }
 
   Future<void> _handleAddSchedulePreset(StrictSchedulePreset preset) async {
     HapticFeedback.selectionClick();
-    final ok = await widget.controller.addStrictSchedule(
-      name: preset.name,
-      startHour: preset.startHour,
-      startMinute: preset.startMinute,
-      endHour: preset.endHour,
-      endMinute: preset.endMinute,
-      days: preset.days,
-    );
+    final added = await widget.controller.addPresetStrictSchedule(preset);
     if (!mounted) return;
-    if (ok) {
-      widget.onMessage('"${preset.name}" planlı kilidi eklendi.');
+    widget.onMessage(
+      added
+          ? AppL10n.t(
+              '"${preset.localizedLabel}" (${preset.timeRangeLabel}) eklendi.',
+              '"${preset.localizedLabel}" (${preset.timeRangeLabel}) added.',
+            )
+          : AppL10n.t(
+              '"${preset.localizedLabel}" programı zaten ekli.',
+              '"${preset.localizedLabel}" schedule already exists.',
+            ),
+    );
+  }
+
+  Future<void> _handleToggleSchedule(StrictSchedule schedule, bool val) async {
+    HapticFeedback.selectionClick();
+    final ok = await widget.controller.toggleStrictSchedule(schedule.id, val);
+    if (!mounted) return;
+    if (!ok) {
+      widget.onMessage(
+        AppL10n.t(
+          'Aktif saat aralığındayken veya Katı Mod kilitliyken program kapatılamaz.',
+          'Cannot turn off a schedule while it is active or Strict Mode is locked.',
+        ),
+      );
     }
   }
 
+  Future<void> _handleDeleteSchedule(StrictSchedule schedule) async {
+    HapticFeedback.selectionClick();
+    final ok = await widget.controller.deleteStrictSchedule(schedule.id);
+    if (!mounted) return;
+    if (!ok) {
+      widget.onMessage(
+        AppL10n.t(
+          'Aktif saat aralığındayken veya Katı Mod kilitliyken program silinemez.',
+          'Cannot delete a schedule while it is active or Strict Mode is locked.',
+        ),
+      );
+      return;
+    }
+    widget.onMessage(
+      AppL10n.t(
+        '"${schedule.localizedLabel}" programı silindi.',
+        '"${schedule.localizedLabel}" schedule deleted.',
+      ),
+    );
+  }
+
   Future<void> _openAddScheduleSheet() async {
-    String name = 'Ders / Odak Bloğu';
+    String label = '';
     TimeOfDay start = const TimeOfDay(hour: 19, minute: 0);
     TimeOfDay end = const TimeOfDay(hour: 21, minute: 30);
-    final selectedDays = <int>{1, 2, 3, 4, 5};
-    final nameController = TextEditingController(text: name);
+    final selectedDays = <int>{1, 2, 3, 4, 5, 6, 7};
 
     await showModalBottomSheet<void>(
       context: context,
@@ -459,21 +583,16 @@ class _StrictModeCardState extends State<StrictModeCard>
                 context: ctx,
                 initialTime: isStart ? start : end,
                 builder: (context, child) {
-                  return MediaQuery(
-                    data: MediaQuery.of(context).copyWith(
-                      alwaysUse24HourFormat: true,
-                    ),
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        colorScheme: const ColorScheme.dark(
-                          primary: GtdColors.accent,
-                          onPrimary: GtdColors.bg,
-                          surface: GtdColors.surfaceElevated,
-                          onSurface: GtdColors.textPrimary,
-                        ),
+                  return Theme(
+                    data: Theme.of(context).copyWith(
+                      colorScheme: const ColorScheme.dark(
+                        primary: GtdColors.accent,
+                        onPrimary: GtdColors.bg,
+                        surface: GtdColors.surfaceElevated,
+                        onSurface: GtdColors.textPrimary,
                       ),
-                      child: child!,
                     ),
+                    child: child!,
                   );
                 },
               );
@@ -487,12 +606,15 @@ class _StrictModeCardState extends State<StrictModeCard>
               });
             }
 
+            final isOvernight =
+                (start.hour * 60 + start.minute) > (end.hour * 60 + end.minute);
+
             return Padding(
               padding: EdgeInsets.only(
                 left: 22,
                 right: 22,
                 top: 18,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 26,
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -511,72 +633,37 @@ class _StrictModeCardState extends State<StrictModeCard>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'PLANLI KATI MOD PROGRAMI',
+                      AppL10n.t(
+                        'YENİ PLANLI KATI MOD',
+                        'NEW SCHEDULED STRICT LOCK',
+                      ),
                       style: GtdText.label(color: GtdColors.accent),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Belirlediğin saat aralığında engelli uygulamalar ve ayar koruması otomatik devreye girer. Gece yarısını aşan (ör. 23:00–06:00) aralıklar desteklenir.',
-                      style: TextStyle(
+                    Text(
+                      AppL10n.t(
+                        'Belirlediğin saat aralığında engelli uygulamalar ve ayarlar otomatik kilitlenir.',
+                        'Selected apps and settings lock automatically during this time window.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: GtdColors.textSecondary,
-                        height: 1.45,
+                        height: 1.4,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: kStrictSchedulePresets.map((p) {
-                        return GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setSheet(() {
-                              name = p.name;
-                              nameController.text = p.name;
-                              start = TimeOfDay(
-                                hour: p.startHour,
-                                minute: p.startMinute,
-                              );
-                              end = TimeOfDay(
-                                hour: p.endHour,
-                                minute: p.endMinute,
-                              );
-                              selectedDays
-                                ..clear()
-                                ..addAll(p.days);
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: GtdColors.surface,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: GtdColors.borderSubtle),
-                            ),
-                            child: Text(
-                              p.name,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: GtdColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
                     const SizedBox(height: 14),
-                    TextField(
-                      controller: nameController,
+                    TextFormField(
                       maxLength: 28,
-                      onChanged: (v) => name = v,
+                      onChanged: (v) => label = v,
                       style: const TextStyle(color: GtdColors.textPrimary),
-                      decoration: gtdInputDecoration('Program adı'),
+                      decoration: gtdInputDecoration(
+                        AppL10n.t(
+                          'Örn: Ders Bloğu, Gece Uykusu, İş Saatleri',
+                          'e.g. Study Block, Night Sleep, Work Hours',
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
@@ -597,7 +684,7 @@ class _StrictModeCardState extends State<StrictModeCard>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'BAŞLANGIÇ',
+                                    AppL10n.t('BAŞLANGIÇ', 'START'),
                                     style: GtdText.label(
                                       size: 9.5,
                                       letterSpacing: 1.2,
@@ -636,7 +723,7 @@ class _StrictModeCardState extends State<StrictModeCard>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'BİTİŞ',
+                                    AppL10n.t('BİTİŞ', 'END'),
                                     style: GtdText.label(
                                       size: 9.5,
                                       letterSpacing: 1.2,
@@ -658,55 +745,29 @@ class _StrictModeCardState extends State<StrictModeCard>
                         ),
                       ],
                     ),
+                    if (isOvernight) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        AppL10n.t(
+                          'Gece geçişi algılandı: kilit ertesi gün bitiş saatine kadar sürer.',
+                          'Overnight window detected: lock continues until end time the next morning.',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: GtdColors.accent,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'GÜNLER',
-                          style: GtdText.label(size: 10, letterSpacing: 1.3),
-                        ),
-                        Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () => setSheet(() {
-                                selectedDays
-                                  ..clear()
-                                  ..addAll(const [1, 2, 3, 4, 5, 6, 7]);
-                              }),
-                              child: const Text(
-                                'Her gün',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: GtdColors.accent,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            GestureDetector(
-                              onTap: () => setSheet(() {
-                                selectedDays
-                                  ..clear()
-                                  ..addAll(const [1, 2, 3, 4, 5]);
-                              }),
-                              child: const Text(
-                                'Hafta içi',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: GtdColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    Text(
+                      AppL10n.t('GÜNLER', 'DAYS'),
+                      style: GtdText.label(size: 10, letterSpacing: 1.3),
                     ),
                     const SizedBox(height: 8),
                     Row(
-                      children: _kWeekdayOptions.map((opt) {
-                        final active = selectedDays.contains(opt.day);
+                      children: List.generate(7, (idx) {
+                        final iso = idx + 1;
+                        final selected = selectedDays.contains(iso);
                         return Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -714,10 +775,12 @@ class _StrictModeCardState extends State<StrictModeCard>
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 setSheet(() {
-                                  if (active && selectedDays.length > 1) {
-                                    selectedDays.remove(opt.day);
+                                  if (selected) {
+                                    if (selectedDays.length > 1) {
+                                      selectedDays.remove(iso);
+                                    }
                                   } else {
-                                    selectedDays.add(opt.day);
+                                    selectedDays.add(iso);
                                   }
                                 });
                               },
@@ -726,22 +789,22 @@ class _StrictModeCardState extends State<StrictModeCard>
                                     const EdgeInsets.symmetric(vertical: 9),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: active
+                                  color: selected
                                       ? GtdColors.accent
                                       : GtdColors.bg,
                                   borderRadius: BorderRadius.circular(9),
                                   border: Border.all(
-                                    color: active
+                                    color: selected
                                         ? GtdColors.accent
                                         : GtdColors.borderSubtle,
                                   ),
                                 ),
                                 child: Text(
-                                  opt.label,
+                                  AppL10n.weekdayShort3(iso),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: active
+                                    color: selected
                                         ? GtdColors.bg
                                         : GtdColors.textSecondary,
                                   ),
@@ -750,27 +813,18 @@ class _StrictModeCardState extends State<StrictModeCard>
                             ),
                           ),
                         );
-                      }).toList(),
+                      }),
                     ),
                     const SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: () async {
-                          final cleanName = nameController.text.trim();
-                          if (cleanName.isEmpty) {
-                            widget.onMessage('Program adı boş olamaz.');
-                            return;
-                          }
-                          if (start.hour == end.hour &&
-                              start.minute == end.minute) {
-                            widget.onMessage(
-                              'Başlangıç ve bitiş saati aynı olamaz.',
-                            );
-                            return;
-                          }
+                          final clean = label.trim().isEmpty
+                              ? AppL10n.t('Planlı Kilit', 'Scheduled Lock')
+                              : label.trim();
                           final ok = await widget.controller.addStrictSchedule(
-                            name: cleanName,
+                            label: clean,
                             startHour: start.hour,
                             startMinute: start.minute,
                             endHour: end.hour,
@@ -780,7 +834,12 @@ class _StrictModeCardState extends State<StrictModeCard>
                           if (!ctx.mounted) return;
                           Navigator.of(ctx).pop();
                           if (ok) {
-                            widget.onMessage('"$cleanName" programı eklendi.');
+                            widget.onMessage(
+                              AppL10n.t(
+                                '"$clean" (${_formatTimeOfDay(start)} – ${_formatTimeOfDay(end)}) eklendi.',
+                                '"$clean" (${_formatTimeOfDay(start)} – ${_formatTimeOfDay(end)}) added.',
+                              ),
+                            );
                           }
                         },
                         style: ElevatedButton.styleFrom(
@@ -792,9 +851,9 @@ class _StrictModeCardState extends State<StrictModeCard>
                           ),
                           elevation: 0,
                         ),
-                        child: const Text(
-                          'PROGRAMI KAYDET',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                        child: Text(
+                          AppL10n.t('PROGRAMI KAYDET', 'SAVE SCHEDULE'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -806,15 +865,18 @@ class _StrictModeCardState extends State<StrictModeCard>
         );
       },
     );
-
-    nameController.dispose();
   }
 
   Future<void> _openInstalledAppsPicker() async {
     if (_loadingApps) return;
     final c = widget.controller;
     if (!c.isAndroidNativeSupported) {
-      widget.onMessage('Yüklü uygulamalar yalnızca Android cihazda listelenir.');
+      widget.onMessage(
+        AppL10n.t(
+          'Yüklü uygulamalar yalnızca Android cihazda listelenir.',
+          'Installed apps can only be listed on Android devices.',
+        ),
+      );
       return;
     }
     setState(() => _loadingApps = true);
@@ -823,7 +885,12 @@ class _StrictModeCardState extends State<StrictModeCard>
     setState(() => _loadingApps = false);
 
     if (apps.isEmpty) {
-      widget.onMessage('Uygulama listesi alınamadı.');
+      widget.onMessage(
+        AppL10n.t(
+          'Uygulama listesi alınamadı.',
+          'Could not load app list.',
+        ),
+      );
       return;
     }
 
@@ -850,7 +917,7 @@ class _StrictModeCardState extends State<StrictModeCard>
               expand: false,
               builder: (ctx, scrollController) {
                 final blockedSet = c.strictMode.blockedPackages.toSet();
-                final locked = c.isStrictModeLocked;
+                final locked = c.strictMode.enabled;
                 final q = query.trim().toLowerCase();
                 final filtered = q.isEmpty
                     ? apps
@@ -882,7 +949,10 @@ class _StrictModeCardState extends State<StrictModeCard>
                         children: [
                           Expanded(
                             child: Text(
-                              'UYGULAMA SEÇ (${blockedSet.length} SEÇİLİ)',
+                              AppL10n.t(
+                                'UYGULAMA SEÇ (${blockedSet.length} SEÇİLİ)',
+                                'SELECT APPS (${blockedSet.length} SELECTED)',
+                              ),
                               style: GtdText.label(color: GtdColors.accent),
                             ),
                           ),
@@ -904,13 +974,18 @@ class _StrictModeCardState extends State<StrictModeCard>
                           fontSize: 13,
                           color: GtdColors.textPrimary,
                         ),
-                        decoration: gtdInputDecoration('Uygulama ara...'),
+                        decoration: gtdInputDecoration(
+                          AppL10n.t('Uygulama ara...', 'Search apps...'),
+                        ),
                       ),
                       if (locked) ...[
                         const SizedBox(height: 8),
-                        const Text(
-                          'Koruma aktif: yeni uygulama ekleyebilirsin ama mevcutları çıkaramazsın.',
-                          style: TextStyle(
+                        Text(
+                          AppL10n.t(
+                            'Katı Mod kilitli: yeni uygulama ekleyebilirsin ama mevcutları çıkaramazsın.',
+                            'Strict Mode locked: you can add apps, but cannot remove existing ones.',
+                          ),
+                          style: const TextStyle(
                             fontSize: 11.5,
                             color: GtdColors.accent,
                           ),
@@ -933,7 +1008,10 @@ class _StrictModeCardState extends State<StrictModeCard>
                                       .removeBlockedPackage(app.packageName);
                                   if (!ok) {
                                     widget.onMessage(
-                                      'Koruma aktifken engelli uygulama çıkarılamaz.',
+                                      AppL10n.t(
+                                        'Kilitliyken engelli uygulama çıkarılamaz.',
+                                        'Cannot remove blocked apps while locked.',
+                                      ),
                                     );
                                   }
                                 } else {
@@ -1025,21 +1103,31 @@ class _StrictModeCardState extends State<StrictModeCard>
     final s = c.strictMode;
     if (!s.hasAnyPermission) {
       widget.onMessage(
-        'Önce en az bir izni (Cihaz Yöneticisi veya Erişilebilirlik) açmalısın.',
+        AppL10n.t(
+          'Önce en az bir izni (Cihaz Yöneticisi veya Erişilebilirlik) açmalısın.',
+          'Enable at least one permission (Device Admin or Accessibility) first.',
+        ),
       );
       return;
     }
     final durationLabel = _formatCooldownLabel(s.cooldownMinutes);
     final confirm = await _showConfirmDialog(
-      title: 'KATI MODU KİLİTLE',
-      body:
-          'Soğuma süresi: $durationLabel.\n\n'
-          'Katı Mod açıldığında:\n'
-          '• Kapatmak için $durationLabel beklemen gerekecek.\n'
-          '• Yerel VPN engelleyici ve engelli site/uygulamalar kaldırılamayacak.\n'
-          '• Süreyi yalnızca artırabilir, yeni engel ekleyebilirsin.\n\n'
-          'İlk denemede "2 dk (Test)" ile test etmen önerilir.',
-      confirmLabel: 'Kilitle',
+      title: AppL10n.t('KATI MODU KİLİTLE', 'LOCK STRICT MODE'),
+      body: AppL10n.t(
+        'Soğuma süresi: $durationLabel.\n\n'
+            'Katı Mod açıldığında:\n'
+            '• Kapatmak için $durationLabel beklemen gerekecek.\n'
+            '• Yerel VPN engelleyici ve engelli site/uygulamalar kaldırılamayacak.\n'
+            '• Süreyi yalnızca artırabilir, yeni engel ekleyebilirsin.\n\n'
+            'İlk denemede "2 dk (Test)" ile test etmen önerilir.',
+        'Cooldown: $durationLabel.\n\n'
+            'While Strict Mode is locked:\n'
+            '• You must wait $durationLabel to unlock.\n'
+            '• Local VPN blocker and blocked sites/apps cannot be removed.\n'
+            '• You can only extend cooldown or add new blocks.\n\n'
+            'For your first try, test with "2m (Test)".',
+      ),
+      confirmLabel: AppL10n.t('Kilitle', 'Lock'),
       accentConfirm: true,
     );
     if (confirm != true || !mounted) return;
@@ -1051,8 +1139,14 @@ class _StrictModeCardState extends State<StrictModeCard>
     setState(() => _busy = false);
     widget.onMessage(
       ok
-          ? 'Katı Mod kilitlendi ($durationLabel soğuma süresi).'
-          : 'Katı Mod başlatılamadı; izinleri kontrol et.',
+          ? AppL10n.t(
+              'Katı Mod kilitlendi ($durationLabel soğuma süresi).',
+              'Strict Mode locked ($durationLabel cooldown).',
+            )
+          : AppL10n.t(
+              'Katı Mod başlatılamadı; izinleri kontrol et.',
+              'Could not start Strict Mode; check permissions.',
+            ),
     );
   }
 
@@ -1061,11 +1155,14 @@ class _StrictModeCardState extends State<StrictModeCard>
     final c = widget.controller;
     final durationLabel = _formatCooldownLabel(c.strictMode.cooldownMinutes);
     final confirm = await _showConfirmDialog(
-      title: 'KİLİT AÇMA İSTEĞİ',
-      body:
-          'Bu kararı dürtü anında mı veriyorsun?\n\n'
-          'Onaylarsan $durationLabel sürelik geri sayım başlayacak. Süre bitmeden koruma kalkmaz ve istediğin an iptal edebilirsin.',
-      confirmLabel: 'Geri Sayımı Başlat',
+      title: AppL10n.t('KİLİT AÇMA İSTEĞİ', 'REQUEST UNLOCK'),
+      body: AppL10n.t(
+        'Bu kararı dürtü anında mı veriyorsun?\n\n'
+            'Onaylarsan $durationLabel sürelik geri sayım başlayacak. Süre bitmeden koruma kalkmaz ve istediğin an iptal edebilirsin.',
+        'Are you making this decision during an urge?\n\n'
+            'If confirmed, a $durationLabel countdown will begin. Protection stays active until it finishes, and you can cancel anytime.',
+      ),
+      confirmLabel: AppL10n.t('Geri Sayımı Başlat', 'Start Countdown'),
       dangerConfirm: true,
     );
     if (confirm != true || !mounted) return;
@@ -1075,7 +1172,12 @@ class _StrictModeCardState extends State<StrictModeCard>
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      widget.onMessage('Geri sayım başladı ($durationLabel).');
+      widget.onMessage(
+        AppL10n.t(
+          'Geri sayım başladı ($durationLabel).',
+          'Countdown started ($durationLabel).',
+        ),
+      );
     }
   }
 
@@ -1087,7 +1189,12 @@ class _StrictModeCardState extends State<StrictModeCard>
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      widget.onMessage('Kilit açma iptal edildi. Koruma devam ediyor.');
+      widget.onMessage(
+        AppL10n.t(
+          'Kilit açma iptal edildi. Koruma devam ediyor.',
+          'Unlock cancelled. Protection remains active.',
+        ),
+      );
     }
   }
 
@@ -1132,7 +1239,7 @@ class _StrictModeCardState extends State<StrictModeCard>
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.textSecondary,
               ),
-              child: const Text('Vazgeç'),
+              child: Text(AppL10n.t('Vazgeç', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -1232,11 +1339,10 @@ class _StrictModeCardState extends State<StrictModeCard>
     );
   }
 
-  Widget _buildSchedulesSection() {
-    final c = widget.controller;
+  Widget _buildScheduledStrictSection(GtdController c) {
     final schedules = c.strictSchedules;
     final activeSchedule = c.activeStrictSchedule;
-    final now = DateTime.now();
+    final manualLocked = c.strictMode.manualEnabled;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1245,7 +1351,7 @@ class _StrictModeCardState extends State<StrictModeCard>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'PLANLI KATI MOD (${schedules.length})',
+              '${AppL10n.t('PLANLI KATI MOD', 'SCHEDULED STRICT LOCK')} (${schedules.length})',
               style: GtdText.label(size: 10, letterSpacing: 1.3),
             ),
             InkWell(
@@ -1263,9 +1369,9 @@ class _StrictModeCardState extends State<StrictModeCard>
                     color: GtdColors.accent.withValues(alpha: 0.45),
                   ),
                 ),
-                child: const Text(
-                  '+ Program Ekle',
-                  style: TextStyle(
+                child: Text(
+                  AppL10n.t('+ Program Ekle', '+ Add Schedule'),
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: GtdColors.accent,
@@ -1276,15 +1382,18 @@ class _StrictModeCardState extends State<StrictModeCard>
           ],
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Ders veya uyku saatlerinde seçili uygulamaları ve VPN kilidini otomatik devreye alır. Aktif saat aralığında program kapatılamaz.',
-          style: TextStyle(
+        Text(
+          AppL10n.t(
+            'Ders veya uyku saatlerinde seçili uygulamaları otomatik kilitler. Süre bitince kendiliğinden açılır.',
+            'Automatically locks selected apps during study or sleep hours and unlocks when the window ends.',
+          ),
+          style: const TextStyle(
             fontSize: 11,
             color: GtdColors.textMuted,
             height: 1.4,
           ),
         ),
-        if (activeSchedule != null || c.strictMode.scheduledActive) ...[
+        if (activeSchedule != null || c.strictMode.scheduleActive) ...[
           const SizedBox(height: 10),
           Container(
             width: double.infinity,
@@ -1293,7 +1402,7 @@ class _StrictModeCardState extends State<StrictModeCard>
               color: GtdColors.accentSoft,
               borderRadius: BorderRadius.circular(11),
               border: Border.all(
-                color: GtdColors.accent.withValues(alpha: 0.55),
+                color: GtdColors.accent.withValues(alpha: 0.5),
               ),
             ),
             child: Row(
@@ -1306,9 +1415,12 @@ class _StrictModeCardState extends State<StrictModeCard>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    activeSchedule != null
-                        ? 'Aktif: ${activeSchedule.name} (${activeSchedule.endLabel}\'e kadar kilitli)'
-                        : 'Aktif: ${c.strictMode.activeScheduleName} (${c.strictMode.activeScheduleEndLabel}\'e kadar kilitli)',
+                    AppL10n.t(
+                      'Şu an aktif: ${activeSchedule?.localizedLabel ?? c.strictMode.activeScheduleLabel} '
+                          '(${activeSchedule?.endFormatted ?? c.strictMode.activeScheduleUntil}\'a kadar)',
+                      'Active now: ${activeSchedule?.localizedLabel ?? AppL10n.translateSchedulePresetLabel(c.strictMode.activeScheduleLabel)} '
+                          '(until ${activeSchedule?.endFormatted ?? c.strictMode.activeScheduleUntil})',
+                    ),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1321,179 +1433,149 @@ class _StrictModeCardState extends State<StrictModeCard>
           ),
         ],
         const SizedBox(height: 10),
-        if (schedules.isEmpty)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: kStrictSchedulePresets.map((preset) {
-              final startH = preset.startHour.toString().padLeft(2, '0');
-              final startM = preset.startMinute.toString().padLeft(2, '0');
-              final endH = preset.endHour.toString().padLeft(2, '0');
-              final endM = preset.endMinute.toString().padLeft(2, '0');
-              return GestureDetector(
-                onTap: () => _handleAddSchedulePreset(preset),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: GtdColors.bg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: GtdColors.borderSubtle),
-                  ),
-                  child: Text(
-                    '+ ${preset.name} ($startH:$startM–$endH:$endM)',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: GtdColors.textSecondary,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          )
-        else
-          Column(
-            children: schedules.map((item) {
-              final isRunningNow = item.isActiveAt(now);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: kStrictSchedulePresets.map((preset) {
+            return GestureDetector(
+              onTap: () => _handleAddSchedulePreset(preset),
+              child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                  horizontal: 9,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
                   color: GtdColors.bg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isRunningNow
-                        ? GtdColors.accent.withValues(alpha: 0.7)
-                        : GtdColors.borderSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: GtdColors.borderSubtle),
+                ),
+                child: Text(
+                  '+ ${preset.localizedLabel} (${preset.timeRangeLabel})',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: GtdColors.textSecondary,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
+              ),
+            );
+          }).toList(),
+        ),
+        if (schedules.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          ...schedules.map((sch) {
+            final isRunningNow = activeSchedule?.id == sch.id;
+            final lockedItem = isRunningNow || manualLocked;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: GtdColors.bg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isRunningNow
+                      ? GtdColors.accent.withValues(alpha: 0.65)
+                      : GtdColors.borderSubtle,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                sch.localizedLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: GtdColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (isRunningNow) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: GtdColors.accentSoft,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
                                 child: Text(
-                                  item.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: GtdColors.textPrimary,
+                                  AppL10n.t('AKTİF', 'ACTIVE'),
+                                  style: GtdText.label(
+                                    size: 8.5,
+                                    color: GtdColors.accent,
+                                    letterSpacing: 1.0,
                                   ),
                                 ),
                               ),
-                              if (isRunningNow) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: GtdColors.accentSoft,
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    'AKTİF',
-                                    style: GtdText.label(
-                                      size: 8.5,
-                                      color: GtdColors.accent,
-                                      letterSpacing: 1.0,
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${sch.timeRangeLabel} · ${sch.daysSummaryLabel}',
+                          style: GtdText.mono(
+                            size: 11,
+                            color: GtdColors.textMuted,
+                            letterSpacing: 0.2,
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${item.timeRangeLabel} · ${item.daysLabel}',
-                            style: GtdText.mono(
-                              size: 11,
-                              color: isRunningNow
-                                  ? GtdColors.accent
-                                  : GtdColors.textMuted,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    Switch(
-                      value: item.enabled,
-                      onChanged: (val) async {
-                        HapticFeedback.selectionClick();
-                        final ok =
-                            await c.toggleStrictSchedule(item.id, val);
-                        if (!mounted) return;
-                        if (!ok) {
-                          widget.onMessage(
-                            'Aktif saat aralığındaki planlı kilit bitmeden kapatılamaz.',
-                          );
-                        }
-                      },
-                      thumbColor: WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return GtdColors.bg;
-                        }
-                        return GtdColors.textSecondary;
-                      }),
-                      trackColor: WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return GtdColors.accent;
-                        }
-                        return GtdColors.surfaceHighlight;
-                      }),
-                      trackOutlineColor:
-                          WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return GtdColors.accent;
-                        }
-                        return GtdColors.borderStrong;
-                      }),
+                  ),
+                  Switch(
+                    value: sch.enabled,
+                    onChanged: (v) => _handleToggleSchedule(sch, v),
+                    thumbColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return GtdColors.bg;
+                      }
+                      return GtdColors.textSecondary;
+                    }),
+                    trackColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return GtdColors.accent;
+                      }
+                      return GtdColors.surfaceHighlight;
+                    }),
+                    trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return GtdColors.accent;
+                      }
+                      return GtdColors.borderStrong;
+                    }),
+                  ),
+                  IconButton(
+                    onPressed: () => _handleDeleteSchedule(sch),
+                    icon: Icon(
+                      lockedItem
+                          ? Icons.lock_outline_rounded
+                          : Icons.close_rounded,
+                      size: 16,
+                      color: GtdColors.textMuted,
                     ),
-                    IconButton(
-                      onPressed: () async {
-                        final ok = await c.deleteStrictSchedule(item.id);
-                        if (!mounted) return;
-                        if (!ok) {
-                          widget.onMessage(
-                            'Aktif saat aralığındaki planlı kilit silinemez.',
-                          );
-                        } else {
-                          widget.onMessage('"${item.name}" silindi.');
-                        }
-                      },
-                      icon: Icon(
-                        isRunningNow
-                            ? Icons.lock_outline_rounded
-                            : Icons.close_rounded,
-                        size: 16,
-                        color: GtdColors.textMuted,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 30,
-                        minHeight: 30,
-                      ),
-                      padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 30,
+                      minHeight: 30,
                     ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
       ],
     );
   }
@@ -1503,28 +1585,34 @@ class _StrictModeCardState extends State<StrictModeCard>
     final c = widget.controller;
     final s = c.strictMode;
     final batteryOk = c.batteryOptimizationIgnored;
-    final anyLock = c.isStrictModeLocked;
+    final scheduledNow = c.isScheduledStrictActive;
+    final effectivelyLocked = s.enabled || scheduledNow;
 
     final badgeText = s.isUnlockCountdownActive
-        ? 'AÇILIYOR'
-        : (s.enabled
-            ? 'KİLİTLİ'
-            : (c.isScheduledStrictActive ? 'PLANLI KİLİT' : 'KAPALI'));
+        ? AppL10n.t('AÇILIYOR', 'UNLOCKING')
+        : (s.manualEnabled
+            ? AppL10n.t('KİLİTLİ', 'LOCKED')
+            : (scheduledNow
+                ? AppL10n.t('PLANLI KİLİT', 'SCHEDULED')
+                : AppL10n.t('KAPALI', 'OFF')));
     final badgeColor = s.isUnlockCountdownActive
         ? GtdColors.danger
-        : (anyLock ? GtdColors.accent : GtdColors.textMuted);
+        : (effectivelyLocked ? GtdColors.accent : GtdColors.textMuted);
     final badgeBg = s.isUnlockCountdownActive
         ? GtdColors.dangerSoft
-        : (anyLock ? GtdColors.accentSoft : GtdColors.surfaceHighlight);
+        : (effectivelyLocked
+            ? GtdColors.accentSoft
+            : GtdColors.surfaceHighlight);
 
     return GtdCard(
-      highlight: anyLock,
-      borderColor: anyLock ? badgeColor.withValues(alpha: 0.55) : null,
+      highlight: effectivelyLocked,
+      borderColor:
+          effectivelyLocked ? badgeColor.withValues(alpha: 0.55) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GtdSectionHeader(
-            title: 'KATI MOD',
+            title: AppL10n.t('KATI MOD', 'STRICT MODE'),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
@@ -1544,8 +1632,14 @@ class _StrictModeCardState extends State<StrictModeCard>
           const SizedBox(height: 6),
           Text(
             s.blockedEvents > 0
-                ? 'Dürtü anında kaçış uygulamalarını ve erken kaldırmayı soğuma süresiyle veya planlı saatlerle kilitler · ${s.blockedEvents} engelleme.'
-                : 'Dürtü anında kaçış uygulamalarını ve erken kaldırmayı soğuma süresiyle veya planlı saatlerle kilitler.',
+                ? AppL10n.t(
+                    'Dürtü anında kaçış uygulamalarını ve erken kaldırmayı soğuma süresi veya zamanlı kilit ile engeller · ${s.blockedEvents} engelleme.',
+                    'Blocks escape apps and early uninstall with a cooldown or scheduled lock · ${s.blockedEvents} blocked.',
+                  )
+                : AppL10n.t(
+                    'Dürtü anında kaçış uygulamalarını ve erken kaldırmayı soğuma süresi veya zamanlı kilit ile engeller.',
+                    'Blocks escape apps and early uninstall with a cooldown or scheduled lock.',
+                  ),
             style: const TextStyle(
               fontSize: 11.5,
               color: GtdColors.textMuted,
@@ -1554,42 +1648,72 @@ class _StrictModeCardState extends State<StrictModeCard>
           ),
           if (!c.isAndroidNativeSupported) ...[
             const SizedBox(height: 12),
-            const Text(
-              'Katı Mod (Cihaz Yöneticisi ve Erişilebilirlik koruması) yalnızca Android cihazlarda çalışır.',
-              style: TextStyle(fontSize: 12.5, color: GtdColors.textSecondary),
+            Text(
+              AppL10n.t(
+                'Katı Mod (Cihaz Yöneticisi ve Erişilebilirlik koruması) yalnızca Android cihazlarda çalışır.',
+                'Strict Mode (Device Admin and Accessibility protection) is only available on Android devices.',
+              ),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: GtdColors.textSecondary,
+              ),
             ),
           ] else ...[
             const SizedBox(height: 14),
             _permissionRow(
               icon: Icons.admin_panel_settings_outlined,
-              title: 'Kaldırma Koruması',
-              subtitle: 'Cihaz Yöneticisi · tek dokunuşla silmeyi engeller',
+              title: AppL10n.t('Kaldırma Koruması', 'Uninstall Protection'),
+              subtitle: AppL10n.t(
+                'Cihaz Yöneticisi · tek dokunuşla silmeyi engeller',
+                'Device Admin · blocks one-tap uninstall',
+              ),
               active: s.deviceAdminActive,
               statusText: s.deviceAdminActive
-                  ? (anyLock ? 'Kilitli' : 'Aktif')
-                  : 'Aç',
+                  ? (effectivelyLocked
+                      ? AppL10n.t('Kilitli', 'Locked')
+                      : AppL10n.t('Aktif', 'Active'))
+                  : AppL10n.t('Aç', 'Enable'),
               onTap: _handleDeviceAdminTap,
             ),
             const SizedBox(height: 8),
             _permissionRow(
               icon: Icons.accessibility_new_rounded,
-              title: 'Uygulama ve Ayar Koruması',
-              subtitle: 'Erişilebilirlik · seçili uygulamaları ve ayarları korur',
+              title: AppL10n.t(
+                'Uygulama ve Ayar Koruması',
+                'App & Settings Protection',
+              ),
+              subtitle: AppL10n.t(
+                'Erişilebilirlik · seçili uygulamaları ve ayarları korur',
+                'Accessibility · blocks selected apps and tampering',
+              ),
               active: s.accessibilityActive,
               statusText: s.accessibilityActive
-                  ? (anyLock ? 'Kilitli' : 'Aktif')
-                  : 'Aç',
+                  ? (effectivelyLocked
+                      ? AppL10n.t('Kilitli', 'Locked')
+                      : AppL10n.t('Aktif', 'Active'))
+                  : AppL10n.t('Aç', 'Enable'),
               onTap: _handleAccessibilityTap,
             ),
             const SizedBox(height: 8),
             _permissionRow(
               icon: Icons.battery_saver_rounded,
-              title: 'Arka Plan / Pil Kısıtlaması',
+              title: AppL10n.t(
+                'Arka Plan / Pil Kısıtlaması',
+                'Background / Battery Restriction',
+              ),
               subtitle: batteryOk
-                  ? 'Servisler pil tasarrufuyla kapanmaz'
-                  : 'HyperOS/Android arka planı kapatmasın diye muafiyet ver',
+                  ? AppL10n.t(
+                      'Servisler pil tasarrufuyla kapanmaz',
+                      'Services stay alive in background',
+                    )
+                  : AppL10n.t(
+                      'HyperOS/Android arka planı kapatmasın diye muafiyet ver',
+                      'Exempt from battery optimization so Android keeps locks alive',
+                    ),
               active: batteryOk,
-              statusText: batteryOk ? 'Muaf' : 'Kısıtlı',
+              statusText: batteryOk
+                  ? AppL10n.t('Muaf', 'Exempt')
+                  : AppL10n.t('Kısıtlı', 'Limited'),
               onTap: _handleBatteryTap,
             ),
             const SizedBox(height: 12),
@@ -1604,22 +1728,28 @@ class _StrictModeCardState extends State<StrictModeCard>
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ayarlar ve Saat Koruması',
-                          style: TextStyle(
+                          AppL10n.t(
+                            'Ayarlar ve Saat Koruması',
+                            'Settings & Clock Protection',
+                          ),
+                          style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: GtdColors.textPrimary,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'Kaldırma, durmaya zorlama ve aktif kilitlerde saat değişimini engeller.',
-                          style: TextStyle(
+                          AppL10n.t(
+                            'Kaldırma, durmaya zorlama ve kilit aktifken saat değişimini engeller.',
+                            'Blocks uninstall, force-stop, and clock changes while locked.',
+                          ),
+                          style: const TextStyle(
                             fontSize: 11,
                             color: GtdColors.textMuted,
                           ),
@@ -1655,22 +1785,25 @@ class _StrictModeCardState extends State<StrictModeCard>
             const SizedBox(height: 16),
 
             // Scheduled Strict Mode section
-            _buildSchedulesSection(),
+            _buildScheduledStrictSection(c),
             const SizedBox(height: 16),
 
             // Cooldown selection
             Text(
-              'MANUEL KİLİT SOĞUMA SÜRESİ',
+              AppL10n.t(
+                'SOĞUMA SÜRESİ (MANUEL KİLİT)',
+                'COOLDOWN (MANUAL LOCK)',
+              ),
               style: GtdText.label(size: 10, letterSpacing: 1.4),
             ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 7,
               runSpacing: 7,
-              children: _kCooldownOptions.map((opt) {
+              children: _cooldownOptions().map((opt) {
                 final selected = s.cooldownMinutes == opt.minutes;
                 final blockedDecrease =
-                    s.enabled && opt.minutes < s.cooldownMinutes;
+                    effectivelyLocked && opt.minutes < s.cooldownMinutes;
                 return GestureDetector(
                   onTap: () => _handleSelectCooldown(opt.minutes),
                   child: Container(
@@ -1714,7 +1847,7 @@ class _StrictModeCardState extends State<StrictModeCard>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'ENGELLİ UYGULAMALAR (${s.blockedPackages.length})',
+                  '${AppL10n.t('ENGELLİ UYGULAMALAR', 'BLOCKED APPS')} (${s.blockedPackages.length})',
                   style: GtdText.label(size: 10, letterSpacing: 1.3),
                 ),
                 InkWell(
@@ -1733,7 +1866,9 @@ class _StrictModeCardState extends State<StrictModeCard>
                       ),
                     ),
                     child: Text(
-                      _loadingApps ? 'Yükleniyor...' : '+ Uygulama Seç',
+                      _loadingApps
+                          ? AppL10n.t('Yükleniyor...', 'Loading...')
+                          : AppL10n.t('+ Uygulama Seç', '+ Pick Apps'),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -1745,9 +1880,12 @@ class _StrictModeCardState extends State<StrictModeCard>
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Hızlı ekle (tarayıcı / VPN):',
-              style: TextStyle(fontSize: 11, color: GtdColors.textMuted),
+            Text(
+              AppL10n.t(
+                'Hızlı ekle (tarayıcı / VPN):',
+                'Quick add (browsers / VPNs):',
+              ),
+              style: const TextStyle(fontSize: 11, color: GtdColors.textMuted),
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -1819,7 +1957,7 @@ class _StrictModeCardState extends State<StrictModeCard>
                         GestureDetector(
                           onTap: () => _handleRemovePackage(pkg),
                           child: Icon(
-                            anyLock
+                            effectivelyLocked
                                 ? Icons.lock_outline_rounded
                                 : Icons.close_rounded,
                             size: 13,
@@ -1835,14 +1973,17 @@ class _StrictModeCardState extends State<StrictModeCard>
             const SizedBox(height: 18),
 
             // Lock / Unlock controls
-            if (!s.enabled)
+            if (!s.manualEnabled)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _busy ? null : _handleEnableStrictMode,
                   icon: const Icon(Icons.lock_rounded, size: 17),
                   label: Text(
-                    'KATI MODU KİLİTLE (${_formatCooldownLabel(s.cooldownMinutes)})',
+                    AppL10n.t(
+                      'KATI MODU KİLİTLE (${_formatCooldownLabel(s.cooldownMinutes)})',
+                      'LOCK STRICT MODE (${_formatCooldownLabel(s.cooldownMinutes)})',
+                    ),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -1877,9 +2018,12 @@ class _StrictModeCardState extends State<StrictModeCard>
                         color: GtdColors.accent.withValues(alpha: 0.4),
                       ),
                     ),
-                    child: const Text(
-                      'Koruma kilitli. Yerel VPN kapatılamaz, engelli site veya uygulamalar silinemez.',
-                      style: TextStyle(
+                    child: Text(
+                      AppL10n.t(
+                        'Koruma kilitli. Yerel VPN kapatılamaz, engelli site veya uygulamalar silinemez.',
+                        'Protection locked. Local VPN cannot be stopped and blocked sites or apps cannot be removed.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: GtdColors.textPrimary,
                         height: 1.4,
@@ -1898,7 +2042,10 @@ class _StrictModeCardState extends State<StrictModeCard>
                       ),
                     ),
                     child: Text(
-                      'Kilit Açma İsteği Başlat (${_formatCooldownLabel(s.cooldownMinutes)})',
+                      AppL10n.t(
+                        'Kilit Açma İsteği Başlat (${_formatCooldownLabel(s.cooldownMinutes)})',
+                        'Start Unlock Request (${_formatCooldownLabel(s.cooldownMinutes)})',
+                      ),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -1921,7 +2068,10 @@ class _StrictModeCardState extends State<StrictModeCard>
                 child: Column(
                   children: [
                     Text(
-                      'SOĞUMA SÜRESİ DEVAM EDİYOR',
+                      AppL10n.t(
+                        'SOĞUMA SÜRESİ DEVAM EDİYOR',
+                        'COOLDOWN IN PROGRESS',
+                      ),
                       style: GtdText.label(
                         size: 10,
                         color: GtdColors.danger,
@@ -1938,10 +2088,13 @@ class _StrictModeCardState extends State<StrictModeCard>
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Dürtü geçtiyse iptal edip korumada kalabilirsin.',
+                    Text(
+                      AppL10n.t(
+                        'Dürtü geçtiyse iptal edip korumada kalabilirsin.',
+                        'If the urge passed, cancel and stay protected.',
+                      ),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 11.5,
                         color: GtdColors.textSecondary,
                       ),
@@ -1960,9 +2113,9 @@ class _StrictModeCardState extends State<StrictModeCard>
                           ),
                           elevation: 0,
                         ),
-                        child: const Text(
-                          'KİLİT AÇMAYI İPTAL ET',
-                          style: TextStyle(
+                        child: Text(
+                          AppL10n.t('KİLİT AÇMAYI İPTAL ET', 'CANCEL UNLOCK'),
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.6,
