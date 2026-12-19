@@ -52,6 +52,9 @@ jobs:
       - name: İkon ve açılış ekranını üret
         run: |
           if [ -f assets/icon/app_icon.png ]; then
+            if command -v convert >/dev/null 2>&1; then
+              convert assets/icon/app_icon.png PNG32:assets/icon/app_icon.png
+            fi
             dart run flutter_launcher_icons
             dart run flutter_native_splash:create
           else
