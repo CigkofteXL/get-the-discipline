@@ -172,6 +172,70 @@ class MainActivity : FlutterActivity() {
                     )
                 }
 
+                "openVpnSettings" -> {
+                    val opened = try {
+                        startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                        true
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }
+                    result.success(opened)
+                }
+
+                "openExternalUrl" -> {
+                    val rawUrl = call.argument<String>("url")?.trim().orEmpty()
+                    val opened = if (rawUrl.startsWith("https://") || rawUrl.startsWith("http://")) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)))
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                    result.success(opened)
+                }
+
+                "getAppVersion" -> {
+                    try {
+                        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            packageManager.getPackageInfo(
+                                packageName,
+                                PackageManager.PackageInfoFlags.of(0)
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageManager.getPackageInfo(packageName, 0)
+                        }
+                        val versionName = info.versionName ?: "1.4.1"
+                        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            info.longVersionCode
+                        } else {
+                            @Suppress("DEPRECATION")
+                            info.versionCode.toLong()
+                        }
+                        result.success(
+                            mapOf(
+                                "versionName" to versionName,
+                                "versionCode" to versionCode
+                            )
+                        )
+                    } catch (_: Exception) {
+                        result.success(
+                            mapOf(
+                                "versionName" to "1.4.1",
+                                "versionCode" to 9L
+                            )
+                        )
+                    }
+                }
+
                 "hasNotificationPermission" -> {
                     result.success(ReminderScheduler.hasNotificationPermission(this))
                 }
