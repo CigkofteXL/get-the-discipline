@@ -143,31 +143,28 @@ class GtdAccessibilityService : AccessibilityService() {
     }
 
     private fun buildLockedMessage(prefix: String): String {
+        val en = NativeL10n.isEnglish(this)
         if (StrictModeManager.isManualLocked(this)) {
             val remaining = StrictModeManager.formatRemaining(this)
             return if (remaining.isNotEmpty()) {
-                NativeL10n.t(
-                    this,
-                    "$prefix Açılmaya $remaining kaldı.",
-                    "$prefix Unlocks in $remaining."
-                )
+                if (en) "$prefix Unlocks in $remaining." else "$prefix Açılmaya $remaining kaldı."
             } else {
-                NativeL10n.t(
-                    this,
-                    "$prefix Kapatmak için uygulamadan soğuma süresini başlat.",
-                    "$prefix Start the cooldown in the app to unlock."
-                )
+                if (en) {
+                    "$prefix Start the unlock cooldown in the app to disable."
+                } else {
+                    "$prefix Kapatmak için uygulamadan soğuma süresini başlat."
+                }
             }
         }
         val activeSchedule = StrictModeManager.findActiveSchedule(this)
         if (activeSchedule != null) {
-            return NativeL10n.t(
-                this,
-                "$prefix Planlı kilit (${activeSchedule.name}) ${activeSchedule.endLabel}'e kadar aktif.",
-                "$prefix Scheduled lock (${activeSchedule.name}) active until ${activeSchedule.endLabel}."
-            )
+            return if (en) {
+                "$prefix Scheduled lock (${activeSchedule.name}) is active until ${activeSchedule.endLabel}."
+            } else {
+                "$prefix Planlı kilit (${activeSchedule.name}) ${activeSchedule.endLabel}'e kadar aktif."
+            }
         }
-        return NativeL10n.t(this, "$prefix Katı Mod aktif.", "$prefix Strict Mode is active.")
+        return if (en) "$prefix Strict Mode is active." else "$prefix Katı Mod aktif."
     }
 
     private fun showRateLimitedToast(now: Long, message: String) {
