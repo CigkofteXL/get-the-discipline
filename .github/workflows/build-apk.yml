@@ -51,14 +51,25 @@ jobs:
 
       - name: İkon ve açılış ekranını üret
         run: |
-          if [ -f assets/icon/app_icon.png ]; then
-            if command -v convert >/dev/null 2>&1; then
-              convert assets/icon/app_icon.png PNG32:assets/icon/app_icon.png
+          ICON_SRC=""
+          for candidate in assets/icon/app_icon.png assets/icon/app_icon.jpg app_icon.png app_icon.jpg; do
+            if [ -f "$candidate" ]; then
+              ICON_SRC="$candidate"
+              break
             fi
+          done
+
+          if [ -n "$ICON_SRC" ]; then
+            echo "İkon kaynağı bulundu: $ICON_SRC"
+            mkdir -p assets/icon
+            if ! command -v convert >/dev/null 2>&1; then
+              sudo apt-get update && sudo apt-get install -y imagemagick
+            fi
+            convert "$ICON_SRC" -resize 1024x1024 PNG32:assets/icon/app_icon.png
             dart run flutter_launcher_icons
             dart run flutter_native_splash:create
           else
-            echo "assets/icon/app_icon.png henüz eklenmedi; varsayılan ikon kullanılacak."
+            echo "İkon dosyası bulunamadı; varsayılan ikon kullanılacak."
           fi
 
       - name: Testleri çalıştır
