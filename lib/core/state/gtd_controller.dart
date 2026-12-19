@@ -651,6 +651,7 @@ class GtdController extends ChangeNotifier {
     final schedule = _data.strictSchedules[idx];
     _now = DateTime.now();
 
+    // Prevent turning off an active schedule or any schedule while manual strict mode is locked
     if (!enabled && (schedule.isActiveAt(_now) || _strictMode.manualEnabled)) {
       return false;
     }
