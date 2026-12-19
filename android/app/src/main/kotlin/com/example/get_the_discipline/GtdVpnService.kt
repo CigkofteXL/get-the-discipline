@@ -42,7 +42,11 @@ class GtdVpnService : VpnService() {
                 if (list != null) {
                     saveBlockedDomains(this, list)
                 }
-                return if (running.get()) START_STICKY else START_NOT_STICKY
+                if (running.get()) {
+                    startForegroundNotification()
+                    return START_STICKY
+                }
+                return START_NOT_STICKY
             }
             else -> {
                 val list = intent?.getStringArrayListExtra(EXTRA_DOMAINS)
@@ -144,10 +148,14 @@ class GtdVpnService : VpnService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Site Engelleyici",
+                NativeL10n.t(this, "Site Engelleyici", "Site Blocker"),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Yerel DNS tabanlı özel site engelleyici durumu"
+                description = NativeL10n.t(
+                    this@GtdVpnService,
+                    "Yerel DNS tabanlı özel site engelleyici durumu",
+                    "Local on-device DNS site blocker status"
+                )
                 setShowBadge(false)
             }
             manager?.createNotificationChannel(channel)
@@ -170,9 +178,16 @@ class GtdVpnService : VpnService() {
             Notification.Builder(this)
         }
 
+        val count = blockedDomains.size
+        val contentText = NativeL10n.t(
+            this,
+            "Yerel site engelleyici aktif ($count alan adı)",
+            "Local site blocker active ($count domains)"
+        )
+
         val notification = builder
             .setContentTitle("Get The Discipline")
-            .setContentText("Yerel site engelleyici aktif (${blockedDomains.size} alan adı)")
+            .setContentText(contentText)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(openPending)
