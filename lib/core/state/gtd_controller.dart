@@ -15,6 +15,7 @@ class GtdController extends ChangeNotifier {
         _native = nativeBridge ?? NativeBridge();
 
   static const Duration urgeCooldown = Duration(minutes: 15);
+  static const int weeklyFocusTargetMinutes = 210;
 
   final LocalStorage _storage;
   final NativeBridge _native;
@@ -67,8 +68,8 @@ class GtdController extends ChangeNotifier {
   int get disciplineXp => _data.disciplineXp;
   int get urgesConquered => _data.urgesConquered;
   int get focusMinutesToday => _data.focusMinutesToday;
-  Map<String, int> get focusMinutesByDay =>
-      Map.unmodifiable(_data.focusMinutesByDay);
+  Map<String, int> get dailyFocusMinutes =>
+      Map.unmodifiable(_data.dailyFocusMinutes);
   String get manifesto => _data.manifesto;
   List<String> get primaryTriggers => List.unmodifiable(_data.primaryTriggers);
   List<String> get reasons => List.unmodifiable(_data.reasons);
@@ -86,12 +87,9 @@ class GtdController extends ChangeNotifier {
   double savedMoneyFor(AddictionTracker tracker) => tracker.savedMoneyAt(_now);
   int savedMinutesFor(AddictionTracker tracker) => tracker.savedMinutesAt(_now);
 
-  // ==================== HABIT CHAINS & WEEKLY SCORE ====================
   int taskStreak(DisciplineTask task) => task.currentStreakAt(_now);
 
-  int taskBestStreak(DisciplineTask task) => task.bestStreakAt(_now);
-
-  int get longestHabitStreak {
+  int get longestActiveTaskStreak {
     int best = 0;
     for (final task in _data.tasks) {
       final s = task.currentStreakAt(_now);
@@ -100,48 +98,64 @@ class GtdController extends ChangeNotifier {
     return best;
   }
 
-  int _focusMinutesForKey(String key, String todayKey) {
-    final recorded = _data.focusMinutesByDay[key] ?? 0;
-    if (key == todayKey && _data.focusMinutesToday > recorded) {
-      return _data.focusMinutesToday;
+  int focusMinutesOnDate(DateTime date) {
+    final key = GtdSnapshot.dayKeyOf(date);
+    final todayKey = GtdSnapshot.dayKeyOf(_now);
+    final stored = _data.dailyFocusMinutes[key] ?? 0;
+    if (key == todayKey) {
+      return stored > _data.focusMinutesToday ? stored : _data.focusMinutesToday;
     }
-    return recorded;
+    return stored;
   }
 
   WeeklyDisciplineScore get weeklyDisciplineScore {
     final today = DateTime(_now.year, _now.month, _now.day);
-    final todayKey = GtdSnapshot.dayKeyOf(today);
-    final taskCount = _data.tasks.length;
-    final weeklyTarget = taskCount * 7;
+    final tasksList = _data.tasks;
+    final tracker = activeAddiction;
+    final streakStartDay = DateTime(
+      tracker.streakStart.year,
+      tracker.streakStart.month,
+      tracker.streakStart.day,
+    );
 
-    int weeklyTasksDone = 0;
-    int weeklyFocus = 0;
-    int weeklyCleanDays = 0;
+    int completedTasks = 0;
+    final int possibleTasks = tasksList.isEmpty ? 0 : tasksList.length * 7;
+    int focusMins = 0;
+    int cleanDays = 0;
 
     for (int i = 0; i < 7; i++) {
-      final d = today.subtract(Duration(days: i));
-      final key = GtdSnapshot.dayKeyOf(d);
+      final day = today.subtract(Duration(days: i));
+      final key = GtdSnapshot.dayKeyOf(day);
 
-      for (final task in _data.tasks) {
-        if (task.isDoneOn(key) || (key == todayKey && task.isDone)) {
-          weeklyTasksDone += 1;
+      for (final task in tasksList) {
+        if (task.completedDays.contains(key)) {
+          completedTasks += 1;
         }
       }
 
-      weeklyFocus += _focusMinutesForKey(key, todayKey);
+      focusMins += focusMinutesOnDate(day);
 
-      final status = activeAddiction.dayLogs[key];
+      final status = tracker.dayLogs[key];
       if (status == DayStatus.clean || status == DayStatus.tough) {
-        weeklyCleanDays += 1;
+        cleanDays += 1;
+      } else if (status == null) {
+        final hasRelapseThatDay = tracker.relapses.any(
+          (r) => GtdSnapshot.dayKeyOf(r.date) == key,
+        );
+        final isWithinActiveStreak = !day.isBefore(streakStartDay) &&
+            (i > 0 || tracker.elapsedAt(_now).inHours >= 6);
+        if (!hasRelapseThatDay && isWithinActiveStreak) {
+          cleanDays += 1;
+        }
       }
     }
 
-    final taskScore = weeklyTarget <= 0
+    final taskScore = possibleTasks <= 0
         ? 0
-        : ((weeklyTasksDone / weeklyTarget).clamp(0.0, 1.0) * 45).round();
-    // 300 minutes / week (~43 min/day) yields full 30 focus points.
-    final focusScore = ((weeklyFocus / 300.0).clamp(0.0, 1.0) * 30).round();
-    final cleanScore = ((weeklyCleanDays / 7.0).clamp(0.0, 1.0) * 25).round();
+        : ((completedTasks / possibleTasks) * 45).round().clamp(0, 45);
+    final focusScore =
+        ((focusMins / weeklyFocusTargetMinutes) * 30).round().clamp(0, 30);
+    final cleanScore = ((cleanDays / 7.0) * 25).round().clamp(0, 25);
     final total = (taskScore + focusScore + cleanScore).clamp(0, 100);
 
     return WeeklyDisciplineScore(
@@ -149,66 +163,81 @@ class GtdController extends ChangeNotifier {
       taskScore: taskScore,
       focusScore: focusScore,
       cleanScore: cleanScore,
-      weeklyTasksCompleted: weeklyTasksDone,
-      weeklyTaskTarget: weeklyTarget,
-      weeklyFocusMinutes: weeklyFocus,
-      weeklyCleanDays: weeklyCleanDays,
+      completedTasksLast7Days: completedTasks,
+      possibleTasksLast7Days: possibleTasks,
+      focusMinutesLast7Days: focusMins,
+      cleanDaysLast7Days: cleanDays,
     );
   }
 
-  List<HeatmapDayCell> monthlyHeatmap(int year, int month) {
-    final todayKey = GtdSnapshot.dayKeyOf(_now);
-    final daysInMonth = DateTime(year, month + 1, 0).day;
+  /// Builds a Mon..Sun aligned grid covering [weeks] weeks ending with the current week.
+  List<HeatmapDay> buildMonthlyHeatmap({int weeks = 5}) {
+    final safeWeeks = weeks.clamp(1, 12);
+    final today = DateTime(_now.year, _now.month, _now.day);
+    final todayKey = GtdSnapshot.dayKeyOf(today);
+    final daysUntilSunday = DateTime.sunday - today.weekday;
+    final gridEnd = today.add(Duration(days: daysUntilSunday));
+    final totalDays = safeWeeks * 7;
+    final gridStart = gridEnd.subtract(Duration(days: totalDays - 1));
     final totalTasks = _data.tasks.length;
-    final cells = <HeatmapDayCell>[];
 
-    for (int d = 1; d <= daysInMonth; d++) {
-      final date = DateTime(year, month, d);
+    final result = <HeatmapDay>[];
+    for (int i = 0; i < totalDays; i++) {
+      final date = gridStart.add(Duration(days: i));
       final key = GtdSnapshot.dayKeyOf(date);
+      final isFuture = date.isAfter(today);
+      if (isFuture) {
+        result.add(
+          HeatmapDay(
+            date: date,
+            dayKey: key,
+            completedTasks: 0,
+            totalTasks: totalTasks,
+            focusMinutes: 0,
+            level: 0,
+            isToday: false,
+            isFuture: true,
+          ),
+        );
+        continue;
+      }
 
-      int tasksDone = 0;
+      int completed = 0;
       for (final task in _data.tasks) {
-        if (task.isDoneOn(key) || (key == todayKey && task.isDone)) {
-          tasksDone += 1;
+        if (task.completedDays.contains(key)) {
+          completed += 1;
         }
       }
+      final focusMins = focusMinutesOnDate(date);
+      final ratio = totalTasks <= 0 ? 0.0 : completed / totalTasks;
 
-      final focusMins = _focusMinutesForKey(key, todayKey);
-      final taskRatio = totalTasks <= 0 ? 0.0 : (tasksDone / totalTasks);
-      final focusBonus = focusMins >= 50
-          ? 0.35
-          : focusMins >= 25
-              ? 0.2
-              : focusMins > 0
-                  ? 0.1
-                  : 0.0;
-      final combined = (taskRatio + focusBonus).clamp(0.0, 1.25);
-
-      int intensity;
-      if (tasksDone == 0 && focusMins == 0) {
-        intensity = 0;
-      } else if (combined < 0.35) {
-        intensity = 1;
-      } else if (combined < 0.65) {
-        intensity = 2;
-      } else if (combined < 0.95) {
-        intensity = 3;
+      int level = 0;
+      if (completed == 0 && focusMins == 0) {
+        level = 0;
+      } else if (ratio >= 1.0 || (ratio >= 0.67 && focusMins >= 25)) {
+        level = 4;
+      } else if (ratio >= 0.67 || (ratio >= 0.5 && focusMins >= 25) || focusMins >= 90) {
+        level = 3;
+      } else if (ratio >= 0.34 || focusMins >= 30) {
+        level = 2;
       } else {
-        intensity = 4;
+        level = 1;
       }
 
-      cells.add(
-        HeatmapDayCell(
+      result.add(
+        HeatmapDay(
           date: date,
-          tasksDone: tasksDone,
+          dayKey: key,
+          completedTasks: completed,
           totalTasks: totalTasks,
           focusMinutes: focusMins,
-          intensity: intensity,
+          level: level,
+          isToday: key == todayKey,
+          isFuture: false,
         ),
       );
     }
-
-    return cells;
+    return result;
   }
 
   double get totalSavedMoney {
@@ -350,13 +379,38 @@ class GtdController extends ChangeNotifier {
 
   Future<bool> requestAddPanicTile() => _native.requestAddPanicTile();
 
+  bool _syncTodayTaskAndFocusHistory(DateTime now) {
+    bool changed = false;
+    final todayKey = GtdSnapshot.dayKeyOf(now);
+    if (_data.lastActiveDayKey == todayKey) {
+      for (final task in _data.tasks) {
+        if (task.isDone && !task.completedDays.contains(todayKey)) {
+          task.completedDays.add(todayKey);
+          final streak = task.currentStreakAt(now);
+          if (streak > task.bestStreak) task.bestStreak = streak;
+          changed = true;
+        }
+      }
+      if (_data.focusMinutesToday > 0) {
+        final stored = _data.dailyFocusMinutes[todayKey] ?? 0;
+        if (_data.focusMinutesToday > stored) {
+          _data.dailyFocusMinutes[todayKey] = _data.focusMinutesToday;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
   Future<void> init() async {
     _data = await _storage.load();
     if (_disposed) return;
-    final autoMarked = _autoMarkCompletedCleanDays(DateTime.now());
+    final now = DateTime.now();
+    final autoMarked = _autoMarkCompletedCleanDays(now);
+    final historySynced = _syncTodayTaskAndFocusHistory(now);
     _checkDayRollover();
     _syncElapsed(persistIfBest: false);
-    if (autoMarked) {
+    if (autoMarked || historySynced) {
       await _persist();
       if (_disposed) return;
     }
@@ -614,6 +668,7 @@ class GtdController extends ChangeNotifier {
       _data = restored;
       _now = DateTime.now();
       _autoMarkCompletedCleanDays(_now);
+      _syncTodayTaskAndFocusHistory(_now);
       _elapsed = activeAddiction.elapsedAt(_now);
       _updateAllBestStreaks(_now);
       await _persist();
@@ -720,9 +775,9 @@ class GtdController extends ChangeNotifier {
     bool changed = false;
     if (_data.lastActiveDayKey != todayKey) {
       for (final task in _data.tasks) {
-        task.isDone = task.isDoneOn(todayKey);
+        task.isDone = task.completedDays.contains(todayKey);
       }
-      _data.focusMinutesToday = _data.focusMinutesByDay[todayKey] ?? 0;
+      _data.focusMinutesToday = _data.dailyFocusMinutes[todayKey] ?? 0;
       _data.lastActiveDayKey = todayKey;
       for (final tracker in _data.addictions) {
         if (tracker.previousStreakDayKey != todayKey) {
@@ -1077,7 +1132,7 @@ class GtdController extends ChangeNotifier {
           category: fallback,
           xp: t.xp,
           isDone: t.isDone,
-          completedDates: List<String>.from(t.completedDates),
+          completedDays: Set<String>.from(t.completedDays),
           bestStreak: t.bestStreak,
         );
       }
@@ -1094,20 +1149,43 @@ class GtdController extends ChangeNotifier {
       if (task.id == id) {
         task.isDone = !task.isDone;
         if (task.isDone) {
-          if (!task.completedDates.contains(todayKey)) {
-            task.completedDates.add(todayKey);
-            task.completedDates.sort();
-          }
-          final currentStreak = task.currentStreakAt(now);
-          if (currentStreak > task.bestStreak) {
-            task.bestStreak = currentStreak;
+          task.completedDays.add(todayKey);
+          final streak = task.currentStreakAt(now);
+          if (streak > task.bestStreak) {
+            task.bestStreak = streak;
           }
           _data.disciplineXp += task.xp;
         } else {
-          task.completedDates.remove(todayKey);
+          task.completedDays.remove(todayKey);
           _data.disciplineXp -= task.xp;
         }
         if (_data.disciplineXp < 0) _data.disciplineXp = 0;
+        _now = now;
+        _persist();
+        notifyListeners();
+        return;
+      }
+    }
+  }
+
+  void setTaskCompletionOnDate(String id, DateTime date, bool done) {
+    final key = GtdSnapshot.dayKeyOf(date);
+    final now = DateTime.now();
+    final todayKey = GtdSnapshot.dayKeyOf(now);
+    for (final task in _data.tasks) {
+      if (task.id == id) {
+        if (done) {
+          task.completedDays.add(key);
+        } else {
+          task.completedDays.remove(key);
+        }
+        if (key == todayKey) {
+          task.isDone = done;
+        }
+        final streak = task.currentStreakAt(now);
+        if (streak > task.bestStreak) {
+          task.bestStreak = streak;
+        }
         _now = now;
         _persist();
         notifyListeners();
@@ -1264,8 +1342,8 @@ class GtdController extends ChangeNotifier {
     _isFocusRunning = false;
     _focusEndTime = null;
     _data.focusMinutesToday += _focusPresetMinutes;
-    _data.focusMinutesByDay[todayKey] =
-        (_data.focusMinutesByDay[todayKey] ?? 0) + _focusPresetMinutes;
+    _data.dailyFocusMinutes[todayKey] =
+        (_data.dailyFocusMinutes[todayKey] ?? 0) + _focusPresetMinutes;
     _data.disciplineXp += earnedXp;
     _focusSecondsLeft = _focusPresetMinutes * 60;
     _now = now;
