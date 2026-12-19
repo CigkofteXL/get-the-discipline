@@ -37,8 +37,8 @@ class GtdController extends ChangeNotifier {
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
   bool _batteryOptimizationIgnored = false;
   AppVersionInfo _appVersion = const AppVersionInfo(
-    versionName: '1.5.1',
-    versionCode: 11,
+    versionName: '1.5.0',
+    versionCode: 10,
   );
 
   // Focus Timer (wall-clock based so screen lock doesn't drift)
