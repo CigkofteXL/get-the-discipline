@@ -798,6 +798,7 @@ class GtdSnapshot {
     List<StrictSchedule>? strictSchedules,
     this.appPin = '',
     this.discreetMode = false,
+    this.languageCode = 'system',
   })  : dailyFocusMinutes = dailyFocusMinutes ?? <String, int>{},
         reminders = reminders ?? defaultReminders(),
         panicActions = panicActions ?? List<String>.from(kDefaultPanicActions),
@@ -824,6 +825,7 @@ class GtdSnapshot {
   List<StrictSchedule> strictSchedules;
   String appPin;
   bool discreetMode;
+  String languageCode; // 'system' | 'tr' | 'en'
 
   AddictionTracker get activeAddiction {
     if (addictions.isEmpty) {
@@ -906,6 +908,7 @@ class GtdSnapshot {
       strictSchedules: <StrictSchedule>[],
       appPin: '',
       discreetMode: false,
+      languageCode: 'system',
     );
   }
 
@@ -931,6 +934,7 @@ class GtdSnapshot {
         'strictSchedules': strictSchedules.map((s) => s.toJson()).toList(),
         'appPin': appPin,
         'discreetMode': discreetMode,
+        'languageCode': languageCode,
       };
 
   factory GtdSnapshot.fromJson(Map<String, dynamic> json) {
@@ -1044,6 +1048,8 @@ class GtdSnapshot {
 
     final rawPin = (json['appPin'] as String? ?? '').trim();
     final validPin = RegExp(r'^\d{4}$').hasMatch(rawPin) ? rawPin : '';
+    final rawLang = (json['languageCode'] as String? ?? 'system').trim().toLowerCase();
+    final validLang = (rawLang == 'tr' || rawLang == 'en') ? rawLang : 'system';
 
     return GtdSnapshot(
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
@@ -1080,6 +1086,7 @@ class GtdSnapshot {
       strictSchedules: parsedSchedules,
       appPin: validPin,
       discreetMode: json['discreetMode'] as bool? ?? false,
+      languageCode: validLang,
     );
   }
 }
