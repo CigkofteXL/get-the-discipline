@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/widgets.dart';
 
 /// Lightweight, offline-first TR / EN localization helper.
@@ -16,12 +18,18 @@ class AppL10n {
     }
   }
 
+  static Locale _systemLocale() {
+    try {
+      return WidgetsBinding.instance.platformDispatcher.locale;
+    } catch (_) {
+      return PlatformDispatcher.instance.locale;
+    }
+  }
+
   static bool get isEnglish {
     if (_languageCode == 'en') return true;
     if (_languageCode == 'tr') return false;
-    final systemLang = WidgetsBinding
-        .instance.platformDispatcher.locale.languageCode
-        .toLowerCase();
+    final systemLang = _systemLocale().languageCode.toLowerCase();
     return systemLang != 'tr';
   }
 
