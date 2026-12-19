@@ -70,7 +70,7 @@ class AddictionSwitcherBar extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          tracker.name,
+                          tracker.localizedName,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
