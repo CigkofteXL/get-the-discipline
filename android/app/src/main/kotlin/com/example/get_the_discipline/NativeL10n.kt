@@ -17,11 +17,11 @@ object NativeL10n {
     }
 
     fun getLanguageCode(context: Context): String {
-        val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_LANGUAGE_CODE, "system")
             ?.trim()
             ?.lowercase(Locale.US)
-        return if (saved == "tr" || saved == "en") saved else "system"
+            ?: "system"
     }
 
     fun isEnglish(context: Context): Boolean {
