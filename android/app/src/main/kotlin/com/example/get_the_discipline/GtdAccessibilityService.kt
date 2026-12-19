@@ -51,7 +51,7 @@ class GtdAccessibilityService : AccessibilityService() {
             lastActionAt = now
             StrictModeManager.incrementBlockedEvents(this)
             performGlobalAction(GLOBAL_ACTION_HOME)
-            showRateLimitedToast(now, buildLockedMessage("Bu uygulama Katı Mod ile kilitli."))
+            showRateLimitedToast(now, buildLockedMessage("Bu uygulama kilitli."))
             return
         }
 
@@ -90,9 +90,9 @@ class GtdAccessibilityService : AccessibilityService() {
 
         val normalized = normalizeText(combined.toString())
 
-        // Prevent changing system clock while an unlock countdown or schedule is active
+        // Prevent changing system clock while an unlock countdown or scheduled lock is active
         if (StrictModeManager.isUnlockCountdownActive(this) ||
-            StrictModeManager.isScheduleActiveNow(this)
+            StrictModeManager.isScheduledLockActive(this)
         ) {
             val isDateTimeClass = className.contains("datetime") ||
                 className.contains("dateandtime")
@@ -100,7 +100,7 @@ class GtdAccessibilityService : AccessibilityService() {
             if (isDateTimeClass || isDateTimeText) {
                 blockTamper(
                     now,
-                    buildLockedMessage("Kilit aktifken tarih ve saat değiştirilemez.")
+                    buildLockedMessage("Koruma aktifken tarih ve saat değiştirilemez.")
                 )
                 return
             }
@@ -127,17 +127,19 @@ class GtdAccessibilityService : AccessibilityService() {
     }
 
     private fun buildLockedMessage(prefix: String): String {
-        val remaining = StrictModeManager.formatRemainingTurkish(this)
-        if (remaining.isNotEmpty()) {
-            return "$prefix Açılmaya $remaining kaldı."
-        }
-        if (!StrictModeManager.isManualLocked(this)) {
-            val activeSchedule = StrictModeManager.getActiveSchedule(this)
-            if (activeSchedule != null) {
-                return "$prefix Planlı kilit (${activeSchedule.label} · ${activeSchedule.endFormatted}'a kadar)."
+        if (StrictModeManager.isManualLocked(this)) {
+            val remaining = StrictModeManager.formatRemainingTurkish(this)
+            return if (remaining.isNotEmpty()) {
+                "$prefix Açılmaya $remaining kaldı."
+            } else {
+                "$prefix Kapatmak için uygulamadan soğuma süresini başlat."
             }
         }
-        return "$prefix Kapatmak için uygulamadan soğuma süresini başlat."
+        val activeSchedule = StrictModeManager.findActiveSchedule(this)
+        if (activeSchedule != null) {
+            return "$prefix Planlı kilit (${activeSchedule.name}) ${activeSchedule.endLabel}'e kadar aktif."
+        }
+        return "$prefix Katı Mod aktif."
     }
 
     private fun showRateLimitedToast(now: Long, message: String) {
