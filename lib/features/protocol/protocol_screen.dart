@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,15 +18,6 @@ class ProtocolScreen extends StatefulWidget {
 
 class _ProtocolScreenState extends State<ProtocolScreen> {
   static const List<int> _defaultPresets = [25, 50, 90];
-  static const List<String> _weekdayLabels = [
-    'Pzt',
-    'Sal',
-    'Çar',
-    'Per',
-    'Cum',
-    'Cmt',
-    'Paz',
-  ];
 
   String? _selectedCategory;
   String? _selectedHeatmapDayKey;
@@ -47,7 +39,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           if (clean.isEmpty) return;
           final added = widget.controller.addCategory(clean);
           if (!added) {
-            _toast('Bu kategori zaten var.');
+            _toast(
+              AppL10n.t('Bu kategori zaten var.', 'This category already exists.'),
+            );
             return;
           }
           Navigator.of(ctx).pop(clean);
@@ -60,7 +54,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             side: const BorderSide(color: GtdColors.borderStrong),
           ),
           title: Text(
-            'YENİ KATEGORİ',
+            AppL10n.t('YENİ KATEGORİ', 'NEW CATEGORY'),
             style: GtdText.label(color: GtdColors.accent),
           ),
           content: TextFormField(
@@ -69,7 +63,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             onChanged: (v) => draft = v,
             onFieldSubmitted: (_) => submit(),
             style: const TextStyle(color: GtdColors.textPrimary),
-            decoration: gtdInputDecoration('Örn: Sağlık, Okuma, Ev'),
+            decoration: gtdInputDecoration(
+              AppL10n.t('Örn: Sağlık, Okuma, Ev', 'e.g. Health, Reading, Home'),
+            ),
           ),
           actions: [
             TextButton(
@@ -77,7 +73,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.textSecondary,
               ),
-              child: const Text('Vazgeç'),
+              child: Text(AppL10n.t('Vazgeç', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: submit,
@@ -89,9 +85,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                'Ekle',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppL10n.t('Ekle', 'Add'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -103,10 +99,18 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   Future<void> _confirmDeleteCategory(String category) async {
     final categories = widget.controller.taskCategories;
     if (categories.length <= 1) {
-      _toast('En az bir kategori kalmalıdır.');
+      _toast(
+        AppL10n.t(
+          'En az bir kategori kalmalıdır.',
+          'At least one category must remain.',
+        ),
+      );
       return;
     }
     final fallback = categories.firstWhere((c) => c != category);
+    final catDisplay = AppL10n.translateCategory(category);
+    final fallbackDisplay = AppL10n.translateCategory(fallback);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) {
@@ -117,11 +121,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             side: const BorderSide(color: GtdColors.borderStrong),
           ),
           title: Text(
-            'KATEGORİYİ SİL',
+            AppL10n.t('KATEGORİYİ SİL', 'DELETE CATEGORY'),
             style: GtdText.label(color: GtdColors.danger),
           ),
           content: Text(
-            '"$category" kategorisi silinsin mi? Bu kategorideki görevler "$fallback" kategorisine taşınacak.',
+            AppL10n.t(
+              '"$catDisplay" kategorisi silinsin mi? Bu kategorideki görevler "$fallbackDisplay" kategorisine taşınacak.',
+              'Delete "$catDisplay"? Tasks in this category will move to "$fallbackDisplay".',
+            ),
             style: const TextStyle(
               fontSize: 13.5,
               color: GtdColors.textSecondary,
@@ -134,7 +141,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.textSecondary,
               ),
-              child: const Text('Vazgeç'),
+              child: Text(AppL10n.t('Vazgeç', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -146,9 +153,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                'Sil',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppL10n.t('Sil', 'Delete'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -161,7 +168,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       if (_selectedCategory == category && mounted) {
         setState(() => _selectedCategory = null);
       }
-      _toast('"$category" silindi.');
+      _toast(
+        AppL10n.t('"$catDisplay" silindi.', '"$catDisplay" deleted.'),
+      );
     }
   }
 
@@ -173,7 +182,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         void submit() {
           final parsed = int.tryParse(draft.trim());
           if (parsed == null || parsed < 1 || parsed > 360) {
-            _toast('1 ile 360 dakika arasında bir sayı gir.');
+            _toast(
+              AppL10n.t(
+                '1 ile 360 dakika arasında bir sayı gir.',
+                'Enter a number between 1 and 360 minutes.',
+              ),
+            );
             return;
           }
           HapticFeedback.selectionClick();
@@ -188,7 +202,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             side: const BorderSide(color: GtdColors.borderStrong),
           ),
           title: Text(
-            'ÖZEL ODAK SÜRESİ',
+            AppL10n.t('ÖZEL ODAK SÜRESİ', 'CUSTOM FOCUS DURATION'),
             style: GtdText.label(color: GtdColors.accent),
           ),
           content: TextFormField(
@@ -199,7 +213,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             onChanged: (v) => draft = v,
             onFieldSubmitted: (_) => submit(),
             style: const TextStyle(color: GtdColors.textPrimary),
-            decoration: gtdInputDecoration('Dakika (1 - 360)'),
+            decoration: gtdInputDecoration(
+              AppL10n.t('Dakika (1 - 360)', 'Minutes (1 - 360)'),
+            ),
           ),
           actions: [
             TextButton(
@@ -207,7 +223,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: GtdColors.textSecondary,
               ),
-              child: const Text('Vazgeç'),
+              child: Text(AppL10n.t('Vazgeç', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: submit,
@@ -219,9 +235,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                'Ayarla',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppL10n.t('Ayarla', 'Set'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -264,7 +280,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'YENİ GÖREV',
+                      AppL10n.t('YENİ GÖREV', 'NEW TASK'),
                       style: GtdText.label(color: GtdColors.accent),
                     ),
                     const SizedBox(height: 14),
@@ -273,7 +289,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       onChanged: (v) => title = v,
                       style: const TextStyle(color: GtdColors.textPrimary),
                       decoration: gtdInputDecoration(
-                        'Örn: 30 sayfa kitap oku veya 100 şınav',
+                        AppL10n.t(
+                          'Örn: 30 sayfa kitap oku veya 100 şınav',
+                          'e.g. Read 30 pages or do 100 push-ups',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -302,7 +321,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                 ),
                               ),
                               child: Text(
-                                cat,
+                                AppL10n.translateCategory(cat),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -333,9 +352,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                 color: GtdColors.accent.withValues(alpha: 0.5),
                               ),
                             ),
-                            child: const Text(
-                              '+ Kategori',
-                              style: TextStyle(
+                            child: Text(
+                              AppL10n.t('+ Kategori', '+ Category'),
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: GtdColors.accent,
@@ -350,10 +369,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       children: [15, 25, 40].map((val) {
                         final selected = xp == val;
                         final label = val == 15
-                            ? 'Standart (+15)'
+                            ? AppL10n.t('Standart (+15)', 'Standard (+15)')
                             : val == 25
-                                ? 'Zorlu (+25)'
-                                : 'Önemli (+40)';
+                                ? AppL10n.t('Zorlu (+25)', 'Hard (+25)')
+                                : AppL10n.t('Önemli (+40)', 'Key (+40)');
                         return Expanded(
                           child: Padding(
                             padding: const EdgeInsets.only(right: 8),
@@ -412,9 +431,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           ),
                           elevation: 0,
                         ),
-                        child: const Text(
-                          'GÖREV EKLE',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                        child: Text(
+                          AppL10n.t('GÖREV EKLE', 'ADD TASK'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -458,7 +477,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GtdSectionHeader(
-            title: 'HAFTALIK DİSİPLİN SKORU',
+            title: AppL10n.t(
+              'HAFTALIK DİSİPLİN SKORU',
+              'WEEKLY DISCIPLINE SCORE',
+            ),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -506,9 +528,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    'Son 7 gün',
-                    style: TextStyle(
+                  Text(
+                    AppL10n.t('Son 7 gün', 'Last 7 days'),
+                    style: const TextStyle(
                       fontSize: 11.5,
                       color: GtdColors.textSecondary,
                       fontWeight: FontWeight.w600,
@@ -516,7 +538,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${score.completedTasksLast7Days} görev · ${score.focusMinutesLast7Days} dk odak',
+                    AppL10n.t(
+                      '${score.completedTasksLast7Days} görev · ${score.focusMinutesLast7Days} dk odak',
+                      '${score.completedTasksLast7Days} tasks · ${score.focusMinutesLast7Days}m focus',
+                    ),
                     style: const TextStyle(
                       fontSize: 11,
                       color: GtdColors.textMuted,
@@ -528,7 +553,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           ),
           const SizedBox(height: 16),
           _ScoreBreakdownBar(
-            label: 'Görevler',
+            label: AppL10n.t('Görevler', 'Tasks'),
             detail:
                 '${score.completedTasksLast7Days}/${score.possibleTasksLast7Days}',
             points: score.taskScore,
@@ -536,16 +561,21 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           ),
           const SizedBox(height: 10),
           _ScoreBreakdownBar(
-            label: 'Odak Süresi',
-            detail:
-                '${score.focusMinutesLast7Days}/${GtdController.weeklyFocusTargetMinutes} dk',
+            label: AppL10n.t('Odak Süresi', 'Focus Time'),
+            detail: AppL10n.t(
+              '${score.focusMinutesLast7Days}/${GtdController.weeklyFocusTargetMinutes} dk',
+              '${score.focusMinutesLast7Days}/${GtdController.weeklyFocusTargetMinutes}m',
+            ),
             points: score.focusScore,
             maxPoints: 30,
           ),
           const SizedBox(height: 10),
           _ScoreBreakdownBar(
-            label: 'Temiz Günler',
-            detail: '${score.cleanDaysLast7Days}/7 gün',
+            label: AppL10n.t('Temiz Günler', 'Clean Days'),
+            detail: AppL10n.t(
+              '${score.cleanDaysLast7Days}/7 gün',
+              '${score.cleanDaysLast7Days}/7 days',
+            ),
             points: score.cleanScore,
             maxPoints: 25,
           ),
@@ -576,9 +606,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GtdSectionHeader(
-            title: 'AYLIK ISI HARİTASI',
+            title: AppL10n.t('AYLIK ISI HARİTASI', 'MONTHLY HEATMAP'),
             trailing: Text(
-              '$activeDays aktif gün',
+              AppL10n.t('$activeDays aktif gün', '$activeDays active days'),
               style: GtdText.mono(
                 size: 11.5,
                 color: GtdColors.accent,
@@ -588,7 +618,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           ),
           const SizedBox(height: 14),
           Row(
-            children: _weekdayLabels
+            children: AppL10n.weekdaysShort3
                 .map(
                   (label) => Expanded(
                     child: Center(
@@ -665,9 +695,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             children: [
               Expanded(
                 child: Text(
-                  '${_formatShortDate(selectedDay.date)}${selectedDay.isToday ? ' (Bugün)' : ''} · '
-                  '${selectedDay.completedTasks}/${selectedDay.totalTasks} görev · '
-                  '${selectedDay.focusMinutes} dk odak',
+                  AppL10n.t(
+                    '${_formatShortDate(selectedDay.date)}${selectedDay.isToday ? ' (Bugün)' : ''} · '
+                        '${selectedDay.completedTasks}/${selectedDay.totalTasks} görev · '
+                        '${selectedDay.focusMinutes} dk odak',
+                    '${_formatShortDate(selectedDay.date)}${selectedDay.isToday ? ' (Today)' : ''} · '
+                        '${selectedDay.completedTasks}/${selectedDay.totalTasks} tasks · '
+                        '${selectedDay.focusMinutes}m focus',
+                  ),
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: GtdColors.textSecondary,
@@ -678,9 +713,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Az',
-                    style: TextStyle(fontSize: 10, color: GtdColors.textMuted),
+                  Text(
+                    AppL10n.t('Az', 'Less'),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: GtdColors.textMuted,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   for (int lvl = 0; lvl <= 4; lvl++)
@@ -694,9 +732,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       ),
                     ),
                   const SizedBox(width: 4),
-                  const Text(
-                    'Çok',
-                    style: TextStyle(fontSize: 10, color: GtdColors.textMuted),
+                  Text(
+                    AppL10n.t('Çok', 'More'),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: GtdColors.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -746,9 +787,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           child: Column(
             children: [
               GtdSectionHeader(
-                title: 'ODAK ZAMANLAYICI',
+                title: AppL10n.t('ODAK ZAMANLAYICI', 'FOCUS TIMER'),
                 trailing: Text(
-                  'Bugün ${c.focusMinutesToday} dk',
+                  AppL10n.t(
+                    'Bugün ${c.focusMinutesToday} dk',
+                    'Today ${c.focusMinutesToday}m',
+                  ),
                   style: GtdText.mono(size: 12, color: GtdColors.accent),
                 ),
               ),
@@ -781,7 +825,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                               ),
                             ),
                             child: Text(
-                              '$m dk',
+                              AppL10n.t('$m dk', '${m}m'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -817,8 +861,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           ),
                           child: Text(
                             isCustomPreset
-                                ? '${c.focusPresetMinutes} dk'
-                                : 'Özel',
+                                ? AppL10n.t(
+                                    '${c.focusPresetMinutes} dk',
+                                    '${c.focusPresetMinutes}m',
+                                  )
+                                : AppL10n.t('Özel', 'Custom'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -853,7 +900,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      c.isFocusRunning ? 'AKTİF' : 'HAZIR',
+                      c.isFocusRunning
+                          ? AppL10n.t('AKTİF', 'RUNNING')
+                          : AppL10n.t('HAZIR', 'READY'),
                       style: GtdText.label(
                         size: 10,
                         color: c.isFocusRunning
@@ -879,7 +928,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text('Sıfırla'),
+                      child: Text(AppL10n.t('Sıfırla', 'Reset')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -904,7 +953,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         elevation: 0,
                       ),
                       child: Text(
-                        c.isFocusRunning ? 'DURAKLAT' : 'BAŞLAT',
+                        c.isFocusRunning
+                            ? AppL10n.t('DURAKLAT', 'PAUSE')
+                            : AppL10n.t('BAŞLAT', 'START'),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -918,7 +969,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
 
         // Tasks Header
         GtdSectionHeader(
-          title: 'GÜNLÜK GÖREVLER & ZİNCİR',
+          title: AppL10n.t('GÜNLÜK GÖREVLER & ZİNCİR', 'DAILY TASKS & STREAKS'),
           trailing: InkWell(
             onTap: _openAddTaskSheet,
             borderRadius: BorderRadius.circular(10),
@@ -928,9 +979,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 color: GtdColors.textPrimary,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
-                '+ Görev Ekle',
-                style: TextStyle(
+              child: Text(
+                AppL10n.t('+ Görev Ekle', '+ Add Task'),
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   color: GtdColors.bg,
@@ -946,14 +997,25 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _categoryChip(null, 'Tümü', activeFilter),
-              ...categories.map((cat) => _categoryChip(cat, cat, activeFilter)),
+              _categoryChip(null, AppL10n.t('Tümü', 'All'), activeFilter),
+              ...categories.map(
+                (cat) => _categoryChip(
+                  cat,
+                  AppL10n.translateCategory(cat),
+                  activeFilter,
+                ),
+              ),
               GestureDetector(
                 onTap: () async {
                   final added = await _openAddCategoryDialog();
                   if (added != null && mounted) {
                     setState(() => _selectedCategory = added);
-                    _toast('"$added" kategorisi eklendi.');
+                    _toast(
+                      AppL10n.t(
+                        '"$added" kategorisi eklendi.',
+                        'Category "$added" added.',
+                      ),
+                    );
                   }
                 },
                 child: Container(
@@ -968,9 +1030,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       color: GtdColors.accent.withValues(alpha: 0.45),
                     ),
                   ),
-                  child: const Text(
-                    '+ Kategori',
-                    style: TextStyle(
+                  child: Text(
+                    AppL10n.t('+ Kategori', '+ Category'),
+                    style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: GtdColors.accent,
@@ -982,9 +1044,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Bir kategoriyi silmek için üzerine uzun bas.',
-          style: TextStyle(fontSize: 11, color: GtdColors.textMuted),
+        Text(
+          AppL10n.t(
+            'Bir kategoriyi silmek için üzerine uzun bas.',
+            'Long-press a category to delete it.',
+          ),
+          style: const TextStyle(fontSize: 11, color: GtdColors.textMuted),
         ),
         const SizedBox(height: 10),
 
@@ -992,12 +1057,15 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         GtdCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: tasks.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 26),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 26),
                   child: Center(
                     child: Text(
-                      'Bu kategoride görev yok.',
-                      style: TextStyle(
+                      AppL10n.t(
+                        'Bu kategoride görev yok.',
+                        'No tasks in this category.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 13,
                         color: GtdColors.textSecondary,
                       ),
@@ -1008,9 +1076,13 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   children: tasks.map((task) {
                     final streak = c.taskStreak(task);
                     final subtitleParts = <String>[
-                      task.category,
+                      task.localizedCategory,
                       '+${task.xp} XP',
-                      if (task.bestStreak > 1) 'En iyi ${task.bestStreak}g',
+                      if (task.bestStreak > 1)
+                        AppL10n.t(
+                          'En iyi ${task.bestStreak}g',
+                          'Best ${task.bestStreak}d',
+                        ),
                     ];
 
                     return InkWell(
@@ -1053,7 +1125,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    task.title,
+                                    task.localizedTitle,
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: task.isDone
@@ -1100,7 +1172,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                     ),
                                     const SizedBox(width: 2),
                                     Text(
-                                      '${streak}g',
+                                      '$streak${AppL10n.dayUnitShort()}',
                                       style: GtdText.mono(
                                         size: 11,
                                         weight: FontWeight.w700,
