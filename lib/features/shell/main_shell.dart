@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_l10n.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_screen.dart';
@@ -143,9 +144,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final conquered = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => PanicScreen(
-          manifesto: widget.controller.manifesto,
-          reasons: widget.controller.reasons,
-          actions: widget.controller.panicActions,
+          manifesto: widget.controller.localizedManifesto,
+          reasons: widget.controller.reasons
+              .map(AppL10n.translateDefaultText)
+              .toList(),
+          actions: widget.controller.panicActions
+              .map(AppL10n.translateDefaultText)
+              .toList(),
           canRecordUrge: widget.controller.canRecordConqueredUrge,
           cooldownMinutesLeft: minsLeft,
         ),
@@ -161,8 +166,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         SnackBar(
           content: Text(
             recorded
-                ? 'Dürtüyü yendin! (+25 XP)'
-                : 'Krizden çıkıldı. Yeni puan için $nextMinsLeft dk bekle.',
+                ? AppL10n.t('Dürtüyü yendin! (+25 XP)', 'Urge conquered! (+25 XP)')
+                : AppL10n.t(
+                    'Krizden çıkıldı. Yeni puan için $nextMinsLeft dk bekle.',
+                    'Exited panic mode. Wait $nextMinsLeft min for next XP.',
+                  ),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -209,7 +217,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _pinError ? 'PIN hatalı, tekrar dene' : '4 haneli PIN kodunu gir',
+                    _pinError
+                        ? AppL10n.t('PIN hatalı, tekrar dene', 'Incorrect PIN, try again')
+                        : AppL10n.t('4 haneli PIN kodunu gir', 'Enter your 4-digit PIN'),
                     style: TextStyle(
                       fontSize: 13,
                       color:
@@ -423,18 +433,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         color: GtdColors.danger.withValues(alpha: 0.55),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.warning_amber_rounded,
                           size: 13,
                           color: GtdColors.danger,
                         ),
-                        SizedBox(width: 5),
+                        const SizedBox(width: 5),
                         Text(
-                          'KRİZ',
-                          style: TextStyle(
+                          AppL10n.t('KRİZ', 'PANIC'),
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.2,
@@ -498,27 +508,31 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _buildFloatingNav() {
-    const items = [
-      (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Ana Sayfa'),
+    final items = [
+      (
+        icon: Icons.home_outlined,
+        active: Icons.home_rounded,
+        label: AppL10n.t('Ana Sayfa', 'Home'),
+      ),
       (
         icon: Icons.calendar_month_outlined,
         active: Icons.calendar_month_rounded,
-        label: 'Takvim'
+        label: AppL10n.t('Takvim', 'Calendar'),
       ),
       (
         icon: Icons.check_circle_outline_rounded,
         active: Icons.check_circle_rounded,
-        label: 'Görevler'
+        label: AppL10n.t('Görevler', 'Tasks'),
       ),
       (
         icon: Icons.menu_book_outlined,
         active: Icons.menu_book_rounded,
-        label: 'Rehber'
+        label: AppL10n.t('Rehber', 'Guide'),
       ),
       (
         icon: Icons.settings_outlined,
         active: Icons.settings_rounded,
-        label: 'Ayarlar'
+        label: AppL10n.t('Ayarlar', 'Settings'),
       ),
     ];
 
