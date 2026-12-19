@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/l10n/app_l10n.dart';
+import '../../core/l10n/gtd_l10n.dart';
 import '../../core/models/gtd_models.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -15,6 +15,7 @@ class PanicScreen extends StatefulWidget {
     this.actions = kDefaultPanicActions,
     this.canRecordUrge = true,
     this.cooldownMinutesLeft = 0,
+    this.isEnglish = false,
   });
 
   final String manifesto;
@@ -22,6 +23,7 @@ class PanicScreen extends StatefulWidget {
   final List<String> actions;
   final bool canRecordUrge;
   final int cooldownMinutesLeft;
+  final bool isEnglish;
 
   @override
   State<PanicScreen> createState() => _PanicScreenState();
@@ -33,19 +35,23 @@ class _PanicScreenState extends State<PanicScreen> {
   bool _submitted = false;
   Timer? _breathTimer;
 
+  late final GtdL10n _l;
   late final List<String> _resolvedActions;
   late final List<bool> _completedActions;
 
   List<String> get _allReminders {
+    final m = _l.defaultManifesto(widget.manifesto.trim());
     final items = <String>[
-      if (widget.manifesto.trim().isNotEmpty) widget.manifesto.trim(),
-      ...widget.reasons.where((r) => r.trim() != widget.manifesto.trim()),
+      if (m.isNotEmpty) m,
+      ...widget.reasons
+          .where((r) => r.trim() != widget.manifesto.trim())
+          .map((r) => _l.defaultManifesto(r.trim())),
     ];
     if (items.isEmpty) {
       return [
-        AppL10n.t(
+        _l.t(
           'Anlık dürtü geçicidir, pişmanlık kalıcı.',
-          'The urge is temporary, regret lasts.',
+          'The urge is temporary; regret lasts.',
         ),
       ];
     }
@@ -55,12 +61,13 @@ class _PanicScreenState extends State<PanicScreen> {
   @override
   void initState() {
     super.initState();
+    _l = GtdL10n(isEn: widget.isEnglish);
     final cleaned = widget.actions
-        .map((a) => AppL10n.translateDefaultText(a.trim()))
+        .map((a) => _l.defaultPanicAction(a.trim()))
         .where((a) => a.isNotEmpty)
         .toList();
     _resolvedActions = cleaned.isEmpty
-        ? kDefaultPanicActions.map(AppL10n.translateDefaultText).toList()
+        ? kDefaultPanicActions.map(_l.defaultPanicAction).toList()
         : cleaned;
     _completedActions = List<bool>.filled(_resolvedActions.length, false);
 
@@ -87,10 +94,10 @@ class _PanicScreenState extends State<PanicScreen> {
   }
 
   String get _phaseLabel {
-    if (_cycleTick < 4) return AppL10n.t('NEFES AL', 'INHALE');
-    if (_cycleTick < 8) return AppL10n.t('TUT', 'HOLD');
-    if (_cycleTick < 12) return AppL10n.t('YAVAŞÇA VER', 'EXHALE');
-    return AppL10n.t('BEKLE', 'HOLD');
+    if (_cycleTick < 4) return _l.t('NEFES AL', 'INHALE');
+    if (_cycleTick < 8) return _l.t('TUT', 'HOLD');
+    if (_cycleTick < 12) return _l.t('YAVAŞÇA VER', 'EXHALE');
+    return _l.t('BEKLE', 'HOLD');
   }
 
   double get _orbSize => _cycleTick < 8 ? 168 : 112;
@@ -102,16 +109,16 @@ class _PanicScreenState extends State<PanicScreen> {
     final reminders = _allReminders;
     final activeReminder = reminders[_reasonIndex % reminders.length];
     final buttonText = widget.canRecordUrge
-        ? AppL10n.t('DÜRTÜYÜ YENDİM (+25 XP)', 'I CONQUERED THE URGE (+25 XP)')
-        : AppL10n.t(
+        ? _l.t('DÜRTÜYÜ YENDİM (+25 XP)', 'URGE CONQUERED (+25 XP)')
+        : _l.t(
             'KRİZDEN ÇIK (${widget.cooldownMinutesLeft} DK BEKLEME)',
-            'EXIT PANIC MODE (${widget.cooldownMinutesLeft}M COOLDOWN)',
+            'EXIT PANIC (${widget.cooldownMinutesLeft} MIN COOLDOWN)',
           );
 
     return Scaffold(
       backgroundColor: GtdColors.bg,
       appBar: AppBar(
-        title: Text(AppL10n.t('KRİZ MODU', 'PANIC MODE')),
+        title: Text(_l.t('KRİZ MODU', 'PANIC MODE')),
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           onPressed: () => _finish(false),
@@ -151,7 +158,7 @@ class _PanicScreenState extends State<PanicScreen> {
                     Column(
                       children: [
                         Text(
-                          AppL10n.t(
+                          _l.t(
                             'ANLIK DÜRTÜ GEÇİCİDİR, PİŞMANLIK KALICI.',
                             'THE URGE IS TEMPORARY. REGRET LASTS.',
                           ),
@@ -211,7 +218,7 @@ class _PanicScreenState extends State<PanicScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          AppL10n.t(
+                          _l.t(
                             '4-4-4-4 Kutu Nefes ile nabzını düşür.',
                             'Lower your heart rate with 4-4-4-4 box breathing.',
                           ),
@@ -237,10 +244,10 @@ class _PanicScreenState extends State<PanicScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             GtdSectionHeader(
-                              title: AppL10n.t('NEDEN BAŞLADIN?', 'WHY YOU STARTED'),
+                              title: _l.t('NEDEN BAŞLADIN?', 'WHY YOU STARTED'),
                               trailing: reminders.length > 1
                                   ? Text(
-                                      '${_reasonIndex + 1}/${reminders.length} · ${AppL10n.t('Değiştir', 'Next')}',
+                                      '${_reasonIndex + 1}/${reminders.length} · ${_l.t('Değiştir', 'Next')}',
                                       style: const TextStyle(
                                         fontSize: 11,
                                         color: GtdColors.textMuted,
@@ -268,7 +275,7 @@ class _PanicScreenState extends State<PanicScreen> {
                     ),
                     const SizedBox(height: 20),
                     GtdSectionHeader(
-                      title: AppL10n.t('ŞİMDİ UYGULA', 'ACT NOW'),
+                      title: _l.t('ŞİMDİ UYGULA', 'TAKE ACTION NOW'),
                     ),
                     const SizedBox(height: 10),
                     ...List.generate(_resolvedActions.length, (i) {
