@@ -24,7 +24,7 @@ class GtdDeviceAdminReceiver : DeviceAdminReceiver() {
             NativeL10n.t(
                 context,
                 "Katı Mod şu an aktif. Kapatmak için önce Get The Discipline içinden soğuma süresini başlatmalısın.",
-                "Strict Mode is active. Start the cooldown inside Get The Discipline first to disable it."
+                "Strict Mode is currently active. Start the unlock cooldown inside Get The Discipline first."
             )
         }
     }
