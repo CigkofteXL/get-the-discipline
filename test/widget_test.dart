@@ -75,10 +75,13 @@ void main() {
     // Verify languageCode persists through JSON backup/restore
     final backup = controller.exportBackupJson();
     controller.setLanguageCode('en');
+    await tester.pump();
     expect(controller.languageCode, 'en');
+
     final restored = await tester.runAsync(
       () => controller.importBackupJson(backup),
     );
+    await tester.pump();
     expect(restored, isTrue);
     expect(controller.languageCode, 'tr');
   });
