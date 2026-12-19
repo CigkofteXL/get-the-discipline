@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_l10n.dart';
 import '../models/gtd_models.dart';
 import '../services/native_bridge.dart';
 import '../storage/local_storage.dart';
@@ -36,8 +37,8 @@ class GtdController extends ChangeNotifier {
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
   bool _batteryOptimizationIgnored = false;
   AppVersionInfo _appVersion = const AppVersionInfo(
-    versionName: '1.4.1',
-    versionCode: 9,
+    versionName: '1.5.0',
+    versionCode: 10,
   );
 
   // Focus Timer (wall-clock based so screen lock doesn't drift)
@@ -58,6 +59,23 @@ class GtdController extends ChangeNotifier {
   StrictModeStatus get strictMode => _strictMode;
   List<StrictSchedule> get strictSchedules =>
       List.unmodifiable(_data.strictSchedules);
+
+  String get languageCode => _data.languageCode;
+  bool get isEnglish => AppL10n.isEnglish;
+
+  void setLanguageCode(String code) {
+    final normalized = code.trim().toLowerCase();
+    final valid =
+        (normalized == 'tr' || normalized == 'en' || normalized == 'system')
+            ? normalized
+            : 'system';
+    if (_data.languageCode == valid && AppL10n.languageCode == valid) return;
+    _data.languageCode = valid;
+    AppL10n.setLanguageCode(valid);
+    _persist();
+    unawaited(_syncRemindersNative());
+    notifyListeners();
+  }
 
   StrictSchedule? get activeStrictSchedule {
     for (final s in _data.strictSchedules) {
@@ -92,6 +110,7 @@ class GtdController extends ChangeNotifier {
   Map<String, int> get dailyFocusMinutes =>
       Map.unmodifiable(_data.dailyFocusMinutes);
   String get manifesto => _data.manifesto;
+  String get localizedManifesto => AppL10n.translateDefaultText(_data.manifesto);
   List<String> get primaryTriggers => List.unmodifiable(_data.primaryTriggers);
   List<String> get reasons => List.unmodifiable(_data.reasons);
   Map<String, DayStatus> get dayLogs => Map.unmodifiable(activeAddiction.dayLogs);
@@ -237,7 +256,9 @@ class GtdController extends ChangeNotifier {
         level = 0;
       } else if (ratio >= 1.0 || (ratio >= 0.67 && focusMins >= 25)) {
         level = 4;
-      } else if (ratio >= 0.67 || (ratio >= 0.5 && focusMins >= 25) || focusMins >= 90) {
+      } else if (ratio >= 0.67 ||
+          (ratio >= 0.5 && focusMins >= 25) ||
+          focusMins >= 90) {
         level = 3;
       } else if (ratio >= 0.34 || focusMins >= 30) {
         level = 2;
@@ -430,6 +451,7 @@ class GtdController extends ChangeNotifier {
   Future<void> init() async {
     _data = await _storage.load();
     if (_disposed) return;
+    AppL10n.setLanguageCode(_data.languageCode);
     final now = DateTime.now();
     final autoMarked = _autoMarkCompletedCleanDays(now);
     final historySynced = _syncTodayTaskAndFocusHistory(now);
@@ -497,7 +519,7 @@ class GtdController extends ChangeNotifier {
   Future<void> _syncRemindersNative() async {
     if (!_native.isSupported || _disposed) return;
     await _native.syncReminders(
-      _data.reminders.map((r) => r.toJson()).toList(),
+      _data.reminders.map((r) => r.toLocalizedNativeJson()).toList(),
     );
   }
 
@@ -800,6 +822,7 @@ class GtdController extends ChangeNotifier {
       final restored = GtdSnapshot.fromJson(decoded);
       restored.onboardingCompleted = true;
       _data = restored;
+      AppL10n.setLanguageCode(_data.languageCode);
       _now = DateTime.now();
       _autoMarkCompletedCleanDays(_now);
       _syncTodayTaskAndFocusHistory(_now);
@@ -877,7 +900,10 @@ class GtdController extends ChangeNotifier {
     if (!granted) return false;
     return _native.sendTestNotification(
       title: 'Get The Discipline',
-      body: 'Hatırlatıcı bildirimleri sorunsuz çalışıyor.',
+      body: AppL10n.t(
+        'Hatırlatıcı bildirimleri sorunsuz çalışıyor.',
+        'Reminder notifications are working properly.',
+      ),
     );
   }
 
