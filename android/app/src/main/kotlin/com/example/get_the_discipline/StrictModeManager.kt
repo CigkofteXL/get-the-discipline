@@ -8,12 +8,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
 
-data class StrictScheduleRule(
+data class NativeStrictSchedule(
     val id: String,
-    val label: String,
+    val name: String,
     val startHour: Int,
     val startMinute: Int,
     val endHour: Int,
@@ -21,31 +22,33 @@ data class StrictScheduleRule(
     val days: Set<Int>, // ISO 1=Mon .. 7=Sun
     val enabled: Boolean
 ) {
-    val endFormatted: String
+    val endLabel: String
         get() = String.format(Locale.US, "%02d:%02d", endHour, endMinute)
 
-    fun isActiveAt(cal: Calendar): Boolean {
+    fun isActiveAt(nowMillis: Long): Boolean {
         if (!enabled) return false
-        val activeDays = if (days.isEmpty()) setOf(1, 2, 3, 4, 5, 6, 7) else days
+        val startTotal = startHour * 60 + startMinute
+        val endTotal = endHour * 60 + endMinute
+        if (startTotal == endTotal) return false
+
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val nowTotal = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val todayIso = calendarDayToIso(cal.get(Calendar.DAY_OF_WEEK))
-        val yesterdayIso = if (todayIso == 1) 7 else todayIso - 1
+        val activeDays = if (days.isEmpty()) ALL_DAYS else days
 
-        val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val startMinutes = startHour * 60 + startMinute
-        val endMinutes = endHour * 60 + endMinute
-
-        return when {
-            startMinutes == endMinutes -> todayIso in activeDays
-            startMinutes < endMinutes ->
-                todayIso in activeDays && nowMinutes >= startMinutes && nowMinutes < endMinutes
-            else ->
-                (todayIso in activeDays && nowMinutes >= startMinutes) ||
-                    (yesterdayIso in activeDays && nowMinutes < endMinutes)
+        return if (startTotal < endTotal) {
+            todayIso in activeDays && nowTotal in startTotal until endTotal
+        } else {
+            val yesterdayIso = if (todayIso == 1) 7 else todayIso - 1
+            (todayIso in activeDays && nowTotal >= startTotal) ||
+                (yesterdayIso in activeDays && nowTotal < endTotal)
         }
     }
 
     companion object {
-        private fun calendarDayToIso(calendarDay: Int): Int = when (calendarDay) {
+        private val ALL_DAYS = setOf(1, 2, 3, 4, 5, 6, 7)
+
+        private fun calendarDayToIso(calDay: Int): Int = when (calDay) {
             Calendar.MONDAY -> 1
             Calendar.TUESDAY -> 2
             Calendar.WEDNESDAY -> 3
@@ -108,21 +111,17 @@ object StrictModeManager {
         }
     }
 
-    private fun parseSchedules(rawJson: String?): List<StrictScheduleRule> {
-        if (rawJson.isNullOrBlank()) return emptyList()
+    private fun parseSchedulesJson(rawJson: String): List<NativeStrictSchedule> {
+        if (rawJson.isBlank()) return emptyList()
         return try {
             val arr = JSONArray(rawJson)
-            val list = ArrayList<StrictScheduleRule>(arr.length())
+            val list = ArrayList<NativeStrictSchedule>(arr.length())
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 val id = obj.optString("id", "").trim()
                 if (id.isEmpty()) continue
-                val label = obj.optString("label", "Planlı Kilit").trim().ifEmpty { "Planlı Kilit" }
-                val startHour = obj.optInt("startHour", 23).coerceIn(0, 23)
-                val startMinute = obj.optInt("startMinute", 0).coerceIn(0, 59)
-                val endHour = obj.optInt("endHour", 6).coerceIn(0, 23)
-                val endMinute = obj.optInt("endMinute", 0).coerceIn(0, 59)
-                val enabled = obj.optBoolean("enabled", true)
+                val name = obj.optString("name", "Planlı Kilit").trim()
+                    .ifEmpty { "Planlı Kilit" }
                 val daysArr = obj.optJSONArray("days")
                 val days = mutableSetOf<Int>()
                 if (daysArr != null) {
@@ -132,15 +131,15 @@ object StrictModeManager {
                     }
                 }
                 list.add(
-                    StrictScheduleRule(
+                    NativeStrictSchedule(
                         id = id,
-                        label = label,
-                        startHour = startHour,
-                        startMinute = startMinute,
-                        endHour = endHour,
-                        endMinute = endMinute,
+                        name = name,
+                        startHour = obj.optInt("startHour", 19).coerceIn(0, 23),
+                        startMinute = obj.optInt("startMinute", 0).coerceIn(0, 59),
+                        endHour = obj.optInt("endHour", 21).coerceIn(0, 23),
+                        endMinute = obj.optInt("endMinute", 30).coerceIn(0, 59),
                         days = days,
-                        enabled = enabled
+                        enabled = obj.optBoolean("enabled", true)
                     )
                 )
             }
@@ -150,16 +149,41 @@ object StrictModeManager {
         }
     }
 
-    fun getSchedules(context: Context): List<StrictScheduleRule> =
-        parseSchedules(prefs(context).getString(KEY_SCHEDULES_JSON, "[]"))
-
-    fun getActiveSchedule(context: Context): StrictScheduleRule? {
-        val now = Calendar.getInstance()
-        return getSchedules(context).firstOrNull { it.isActiveAt(now) }
+    fun getSchedules(context: Context): List<NativeStrictSchedule> {
+        val raw = prefs(context).getString(KEY_SCHEDULES_JSON, "[]") ?: "[]"
+        return parseSchedulesJson(raw)
     }
 
-    fun isScheduleActiveNow(context: Context): Boolean =
-        getActiveSchedule(context) != null
+    fun findActiveSchedule(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis()
+    ): NativeStrictSchedule? {
+        for (schedule in getSchedules(context)) {
+            if (schedule.isActiveAt(nowMillis)) return schedule
+        }
+        return null
+    }
+
+    fun isScheduledLockActive(context: Context): Boolean =
+        findActiveSchedule(context) != null
+
+    @Synchronized
+    fun syncSchedules(context: Context, schedulesJson: String): Boolean {
+        val now = System.currentTimeMillis()
+        val incoming = parseSchedulesJson(schedulesJson)
+        val currentlyActive = getSchedules(context).filter { it.isActiveAt(now) }
+
+        // Prevent disabling or deleting a schedule that is currently active
+        for (active in currentlyActive) {
+            val match = incoming.find { it.id == active.id }
+            if (match == null || !match.enabled || !match.isActiveAt(now)) {
+                return false
+            }
+        }
+
+        prefs(context).edit().putString(KEY_SCHEDULES_JSON, schedulesJson).apply()
+        return true
+    }
 
     @Synchronized
     fun isManualLocked(context: Context): Boolean {
@@ -179,27 +203,11 @@ object StrictModeManager {
 
     @Synchronized
     fun isEffectivelyLocked(context: Context): Boolean =
-        isManualLocked(context) || isScheduleActiveNow(context)
+        isManualLocked(context) || isScheduledLockActive(context)
 
     fun isUnlockCountdownActive(context: Context): Boolean {
         if (!isManualLocked(context)) return false
         return prefs(context).getLong(KEY_UNLOCK_AT, 0L) > 0L
-    }
-
-    @Synchronized
-    fun syncSchedules(context: Context, schedulesJson: String): Boolean {
-        val incoming = parseSchedules(schedulesJson)
-        val activeNow = getActiveSchedule(context)
-        if (activeNow != null) {
-            val stillPresentAndEnabled = incoming.any {
-                it.id == activeNow.id && it.enabled
-            }
-            if (!stillPresentAndEnabled) {
-                return false
-            }
-        }
-        prefs(context).edit().putString(KEY_SCHEDULES_JSON, schedulesJson).apply()
-        return true
     }
 
     fun getCooldownMinutes(context: Context): Int =
@@ -254,7 +262,7 @@ object StrictModeManager {
     fun setCooldownMinutes(context: Context, minutes: Int): Boolean {
         val safe = minutes.coerceIn(1, 10080)
         val current = getCooldownMinutes(context)
-        if (isEffectivelyLocked(context) && safe < current) {
+        if (isManualLocked(context) && safe < current) {
             return false
         }
         prefs(context).edit().putInt(KEY_COOLDOWN_MINUTES, safe).apply()
@@ -339,18 +347,15 @@ object StrictModeManager {
 
     fun getStatusMap(context: Context): Map<String, Any> {
         val manualLocked = isManualLocked(context)
-        val activeSchedule = getActiveSchedule(context)
-        val scheduleActive = activeSchedule != null
-        val locked = manualLocked || scheduleActive
+        val activeSchedule = findActiveSchedule(context)
         val p = prefs(context)
         val unlockAt = if (manualLocked) p.getLong(KEY_UNLOCK_AT, 0L) else 0L
         val remainingSec = getRemainingUnlockSeconds(context)
         return mapOf(
-            "enabled" to locked,
-            "manualEnabled" to manualLocked,
-            "scheduleActive" to scheduleActive,
-            "activeScheduleLabel" to (activeSchedule?.label ?: ""),
-            "activeScheduleUntil" to (activeSchedule?.endFormatted ?: ""),
+            "enabled" to manualLocked,
+            "scheduledActive" to (activeSchedule != null),
+            "activeScheduleName" to (activeSchedule?.name ?: ""),
+            "activeScheduleEndLabel" to (activeSchedule?.endLabel ?: ""),
             "cooldownMinutes" to getCooldownMinutes(context),
             "unlockAtMillis" to unlockAt,
             "remainingUnlockSeconds" to remainingSec,
