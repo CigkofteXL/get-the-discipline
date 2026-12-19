@@ -32,9 +32,13 @@ class GtdController extends ChangeNotifier {
   bool _vpnRunning = false;
   int _vpnBlockedCount = 0;
 
-  // Native Strict Mode & Battery status
+  // Native Strict Mode, Battery & App Version status
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
   bool _batteryOptimizationIgnored = false;
+  AppVersionInfo _appVersion = const AppVersionInfo(
+    versionName: '1.4.1',
+    versionCode: 9,
+  );
 
   // Focus Timer (wall-clock based so screen lock doesn't drift)
   int _focusPresetMinutes = 50;
@@ -49,6 +53,8 @@ class GtdController extends ChangeNotifier {
   bool get isAndroidNativeSupported => _native.isSupported;
   bool get vpnRunning => _vpnRunning;
   int get vpnBlockedCount => _vpnBlockedCount;
+  AppVersionInfo get appVersion => _appVersion;
+  String get appVersionLabel => _appVersion.displayLabel;
   StrictModeStatus get strictMode => _strictMode;
   List<StrictSchedule> get strictSchedules =>
       List.unmodifiable(_data.strictSchedules);
@@ -61,7 +67,7 @@ class GtdController extends ChangeNotifier {
   }
 
   bool get isScheduledStrictActive =>
-      _strictMode.scheduledActive || activeStrictSchedule != null;
+      _strictMode.scheduleActive || activeStrictSchedule != null;
 
   bool get isStrictModeLocked =>
       _strictMode.enabled || isScheduledStrictActive;
@@ -394,6 +400,10 @@ class GtdController extends ChangeNotifier {
 
   Future<bool> requestAddPanicTile() => _native.requestAddPanicTile();
 
+  Future<bool> openVpnSettings() => _native.openVpnSettings();
+
+  Future<bool> openExternalUrl(String url) => _native.openExternalUrl(url);
+
   bool _syncTodayTaskAndFocusHistory(DateTime now) {
     bool changed = false;
     final todayKey = GtdSnapshot.dayKeyOf(now);
@@ -444,10 +454,8 @@ class GtdController extends ChangeNotifier {
       if (_vpnRunning && _tickCount % 5 == 0) {
         unawaited(refreshVpnStatus());
       }
-      if ((_strictMode.enabled ||
-              _strictMode.scheduledActive ||
-              _data.strictSchedules.any((s) => s.enabled)) &&
-          _tickCount % 5 == 0) {
+      if ((_strictMode.enabled || _data.strictSchedules.any((s) => s.enabled)) &&
+          _tickCount % 10 == 0) {
         unawaited(refreshStrictModeStatus());
       }
     });
@@ -468,6 +476,8 @@ class GtdController extends ChangeNotifier {
 
   Future<void> _syncNativeOnStart() async {
     if (!_native.isSupported || _disposed) return;
+    _appVersion = await _native.getAppVersion();
+    if (_disposed) return;
     await _native.updateBlockedDomains(_data.blockedDomains);
     if (_disposed) return;
     await _syncRemindersNative();
@@ -479,6 +489,9 @@ class GtdController extends ChangeNotifier {
     await refreshStrictModeStatus();
     if (_disposed) return;
     await refreshBatteryOptimizationStatus();
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   Future<void> _syncRemindersNative() async {
@@ -553,7 +566,7 @@ class GtdController extends ChangeNotifier {
     return _vpnRunning;
   }
 
-  // ==================== STRICT MODE & SCHEDULES ====================
+  // ==================== STRICT MODE ====================
   Future<void> refreshStrictModeStatus() async {
     if (!_native.isSupported || _disposed) return;
     _strictMode = await _native.getStrictModeStatus();
@@ -562,29 +575,27 @@ class GtdController extends ChangeNotifier {
   }
 
   Future<bool> addStrictSchedule({
-    required String name,
+    required String label,
     required int startHour,
     required int startMinute,
     required int endHour,
     required int endMinute,
     required List<int> days,
   }) async {
-    final cleanName = name.trim();
-    if (cleanName.isEmpty) return false;
-    if (startHour == endHour && startMinute == endMinute) return false;
-
+    final cleanLabel = label.trim();
+    if (cleanLabel.isEmpty) return false;
     final schedule = StrictSchedule(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      name: cleanName,
+      label: cleanLabel,
       startHour: startHour.clamp(0, 23),
       startMinute: startMinute.clamp(0, 59),
       endHour: endHour.clamp(0, 23),
       endMinute: endMinute.clamp(0, 59),
-      days: days.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : days,
+      days: days,
       enabled: true,
     );
-
     _data.strictSchedules.add(schedule);
+    _now = DateTime.now();
     await _persist();
     await _syncStrictSchedulesNative();
     await refreshStrictModeStatus();
@@ -592,22 +603,41 @@ class GtdController extends ChangeNotifier {
     return true;
   }
 
+  Future<bool> addPresetStrictSchedule(StrictSchedulePreset preset) async {
+    final exists = _data.strictSchedules.any(
+      (s) =>
+          s.label.toLowerCase() == preset.label.toLowerCase() &&
+          s.startHour == preset.startHour &&
+          s.startMinute == preset.startMinute &&
+          s.endHour == preset.endHour &&
+          s.endMinute == preset.endMinute,
+    );
+    if (exists) return false;
+    return addStrictSchedule(
+      label: preset.label,
+      startHour: preset.startHour,
+      startMinute: preset.startMinute,
+      endHour: preset.endHour,
+      endMinute: preset.endMinute,
+      days: preset.days,
+    );
+  }
+
   Future<bool> toggleStrictSchedule(String id, bool enabled) async {
     final idx = _data.strictSchedules.indexWhere((s) => s.id == id);
     if (idx == -1) return false;
-    final target = _data.strictSchedules[idx];
-    final now = DateTime.now();
+    final schedule = _data.strictSchedules[idx];
+    _now = DateTime.now();
 
-    if (!enabled && target.isActiveAt(now)) {
+    // Prevent turning off an active schedule or any schedule while manual strict mode is locked
+    if (!enabled && (schedule.isActiveAt(_now) || _strictMode.manualEnabled)) {
       return false;
     }
 
-    final previous = target.enabled;
-    target.enabled = enabled;
+    schedule.enabled = enabled;
     final synced = await _syncStrictSchedulesNative();
     if (!synced) {
-      target.enabled = previous;
-      notifyListeners();
+      schedule.enabled = !enabled;
       return false;
     }
     await _persist();
@@ -619,18 +649,17 @@ class GtdController extends ChangeNotifier {
   Future<bool> deleteStrictSchedule(String id) async {
     final idx = _data.strictSchedules.indexWhere((s) => s.id == id);
     if (idx == -1) return false;
-    final target = _data.strictSchedules[idx];
-    final now = DateTime.now();
+    final schedule = _data.strictSchedules[idx];
+    _now = DateTime.now();
 
-    if (target.isActiveAt(now)) {
+    if (schedule.isActiveAt(_now) || _strictMode.manualEnabled) {
       return false;
     }
 
-    final removed = _data.strictSchedules.removeAt(idx);
+    _data.strictSchedules.removeAt(idx);
     final synced = await _syncStrictSchedulesNative();
     if (!synced) {
-      _data.strictSchedules.insert(idx, removed);
-      notifyListeners();
+      _data.strictSchedules.insert(idx, schedule);
       return false;
     }
     await _persist();
