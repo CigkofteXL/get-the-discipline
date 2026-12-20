@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
+import '../../core/services/native_bridge.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/addiction_switcher.dart';
 import '../../core/theme/app_theme.dart';
@@ -22,6 +23,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
   final TextEditingController _reasonController = TextEditingController();
   final TextEditingController _panicActionController = TextEditingController();
   bool _vpnBusy = false;
+  bool _backupBusy = false;
 
   @override
   void initState() {
@@ -51,6 +53,76 @@ class _ShieldScreenState extends State<ShieldScreen> {
     _toast(
       AppL10n.t('$label panoya kopyalandı.', '$label copied to clipboard.'),
     );
+  }
+
+  Future<void> _handleExportBackupFile() async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    HapticFeedback.lightImpact();
+    final result = await widget.controller.exportBackupToFile();
+    if (!mounted) return;
+    setState(() => _backupBusy = false);
+
+    switch (result) {
+      case BackupFileSaveResult.saved:
+        _toast(
+          AppL10n.t(
+            'Yedek .json dosyası olarak kaydedildi.',
+            'Backup saved as a .json file.',
+          ),
+        );
+      case BackupFileSaveResult.cancelled:
+        break;
+      case BackupFileSaveResult.unsupported:
+        _toast(
+          AppL10n.t(
+            'Dosyaya kaydetme yalnızca Android cihazlarda çalışır. Panoya Kopyala kullanabilirsin.',
+            'Saving to a file is Android-only. You can use Copy Backup instead.',
+          ),
+        );
+      case BackupFileSaveResult.error:
+        _toast(
+          AppL10n.t(
+            'Dosya kaydedilemedi. Farklı bir klasör seçerek tekrar dene.',
+            'Could not save the file. Try choosing a different folder.',
+          ),
+        );
+    }
+  }
+
+  Future<void> _handleImportBackupFile() async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    HapticFeedback.lightImpact();
+    final status = await widget.controller.importBackupFromFile();
+    if (!mounted) return;
+    setState(() => _backupBusy = false);
+
+    switch (status) {
+      case BackupFileImportStatus.restored:
+        _toast(
+          AppL10n.t(
+            'Yedek dosyadan başarıyla geri yüklendi.',
+            'Backup restored from file successfully.',
+          ),
+        );
+      case BackupFileImportStatus.cancelled:
+        break;
+      case BackupFileImportStatus.unsupported:
+        _toast(
+          AppL10n.t(
+            'Dosyadan yükleme yalnızca Android cihazlarda çalışır. Metinden Yükle kullanabilirsin.',
+            'File restore is Android-only. You can use Paste JSON instead.',
+          ),
+        );
+      case BackupFileImportStatus.invalidFormat:
+        _toast(
+          AppL10n.t(
+            'Geçersiz yedek dosyası. Geçerli bir GTD .json dosyası seç.',
+            'Invalid backup file. Choose a valid GTD .json file.',
+          ),
+        );
+    }
   }
 
   void _addDomain() {
@@ -1725,7 +1797,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Backup & Restore (JSON)
+        // Backup & Restore (JSON File + Clipboard)
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1736,8 +1808,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
               const SizedBox(height: 6),
               Text(
                 AppL10n.t(
-                  'Yeni APK kurarken veya telefon değiştirirken tüm sayaçlarını, takvimini ve görevlerini kaybetmemek için yedeğini kopyalayıp sakla.',
-                  'Copy and save your JSON backup so you never lose your counters, calendar, or tasks when switching phones.',
+                  'Tüm sayaçlarını, takvimini, görevlerini ve ayarlarını doğrudan .json dosyası olarak kaydedip istediğin zaman geri yükleyebilirsin.',
+                  'Save all your counters, calendar, tasks, and settings directly as a .json file and restore them anytime.',
                 ),
                 style: const TextStyle(
                   fontSize: 11.5,
@@ -1749,36 +1821,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        final json = c.exportBackupJson();
-                        _copy(
-                          json,
-                          AppL10n.t('JSON yedeği', 'JSON backup'),
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 15),
-                      label: Text(
-                        AppL10n.t('Yedeği Kopyala', 'Copy Backup'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: GtdColors.textPrimary,
-                        side: const BorderSide(color: GtdColors.borderSubtle),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _openImportBackupSheet,
-                      icon: const Icon(Icons.restore_rounded, size: 16),
+                      onPressed: _backupBusy ? null : _handleExportBackupFile,
+                      icon: const Icon(Icons.save_alt_rounded, size: 16),
                       label: Text(
-                        AppL10n.t('Yedekten Yükle', 'Restore'),
+                        AppL10n.t('Dosya Kaydet', 'Save File'),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -1792,6 +1839,79 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         elevation: 0,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _backupBusy ? null : _handleImportBackupFile,
+                      icon: const Icon(Icons.folder_open_rounded, size: 16),
+                      label: Text(
+                        AppL10n.t('Dosyadan Yükle', 'Load File'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: GtdColors.accent,
+                        foregroundColor: GtdColors.bg,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _backupBusy
+                          ? null
+                          : () {
+                              final json = c.exportBackupJson();
+                              _copy(
+                                json,
+                                AppL10n.t('JSON yedeği', 'JSON backup'),
+                              );
+                            },
+                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      label: Text(
+                        AppL10n.t('Panoya Kopyala', 'Copy JSON'),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: GtdColors.textSecondary,
+                        side: const BorderSide(color: GtdColors.borderSubtle),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _backupBusy ? null : _openImportBackupSheet,
+                      icon: const Icon(Icons.paste_rounded, size: 14),
+                      label: Text(
+                        AppL10n.t('Metinden Yükle', 'Paste JSON'),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: GtdColors.textSecondary,
+                        side: const BorderSide(color: GtdColors.borderSubtle),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
                       ),
                     ),
                   ),
