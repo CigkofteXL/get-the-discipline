@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+enum BackupFileSaveResult { saved, cancelled, error, unsupported }
+
 class VpnStatus {
   const VpnStatus({required this.running, required this.blockedCount});
 
@@ -145,7 +147,44 @@ class NativeBridge {
   }
 
   Future<void> setLanguageCode(String code) async {
-    await _invokeBool('setLanguageCode', {'languageCode': code});
+    await _invokeBool('setLanguageCode', {'code': code});
+  }
+
+  Future<BackupFileSaveResult> saveBackupFile({
+    required String fileName,
+    required String content,
+  }) async {
+    if (!isSupported) return BackupFileSaveResult.unsupported;
+    try {
+      final status = await _channel.invokeMethod<String>('saveBackupFile', {
+        'fileName': fileName,
+        'content': content,
+      });
+      switch (status) {
+        case 'saved':
+          return BackupFileSaveResult.saved;
+        case 'cancelled':
+          return BackupFileSaveResult.cancelled;
+        default:
+          return BackupFileSaveResult.error;
+      }
+    } on PlatformException {
+      return BackupFileSaveResult.error;
+    } on MissingPluginException {
+      return BackupFileSaveResult.unsupported;
+    }
+  }
+
+  /// Opens Android's file picker and returns UTF-8 content, or null if cancelled.
+  Future<String?> openBackupFile() async {
+    if (!isSupported) return null;
+    try {
+      return await _channel.invokeMethod<String>('openBackupFile');
+    } on PlatformException {
+      return '';
+    } on MissingPluginException {
+      return null;
+    }
   }
 
   Future<bool> consumePendingPanicLaunch() =>
@@ -190,7 +229,7 @@ class NativeBridge {
       _invokeBool('openExternalUrl', {'url': url});
 
   Future<AppVersionInfo> getAppVersion() async {
-    const fallback = AppVersionInfo(versionName: '1.5.1', versionCode: 11);
+    const fallback = AppVersionInfo(versionName: '1.5.0', versionCode: 10);
     if (!isSupported) return fallback;
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>(
@@ -198,9 +237,9 @@ class NativeBridge {
       );
       if (raw == null) return fallback;
       final name = (raw['versionName'] as String? ?? '').trim();
-      final code = (raw['versionCode'] as num?)?.toInt() ?? 11;
+      final code = (raw['versionCode'] as num?)?.toInt() ?? 10;
       return AppVersionInfo(
-        versionName: name.isEmpty ? '1.5.1' : name,
+        versionName: name.isEmpty ? '1.5.0' : name,
         versionCode: code,
       );
     } on PlatformException {
@@ -262,12 +301,20 @@ class NativeBridge {
       if (raw == null) return const StrictModeStatus.initial();
       final rawPackages = raw['blockedPackages'] as List<dynamic>? ?? const [];
       final enabled = raw['enabled'] as bool? ?? false;
+      final scheduleActive =
+          (raw['scheduleActive'] ?? raw['scheduledActive']) as bool? ?? false;
+      final activeLabel = (raw['activeScheduleLabel'] ??
+          raw['activeScheduleName']) as String? ??
+          '';
+      final activeUntil = (raw['activeScheduleUntil'] ??
+          raw['activeScheduleEndLabel']) as String? ??
+          '';
       return StrictModeStatus(
         enabled: enabled,
         manualEnabled: raw['manualEnabled'] as bool? ?? enabled,
-        scheduleActive: raw['scheduleActive'] as bool? ?? false,
-        activeScheduleLabel: raw['activeScheduleLabel'] as String? ?? '',
-        activeScheduleUntil: raw['activeScheduleUntil'] as String? ?? '',
+        scheduleActive: scheduleActive,
+        activeScheduleLabel: activeLabel,
+        activeScheduleUntil: activeUntil,
         cooldownMinutes: (raw['cooldownMinutes'] as num?)?.toInt() ?? 720,
         unlockAtMillis: (raw['unlockAtMillis'] as num?)?.toInt() ?? 0,
         remainingUnlockSeconds:
