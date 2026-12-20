@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../core/l10n/app_l10n.dart';
 import '../../core/models/gtd_models.dart';
-import '../../core/services/native_bridge.dart';
 import '../../core/state/gtd_controller.dart';
 import '../../core/theme/addiction_switcher.dart';
 import '../../core/theme/app_theme.dart';
@@ -57,71 +56,56 @@ class _ShieldScreenState extends State<ShieldScreen> {
 
   Future<void> _handleExportBackupFile() async {
     if (_backupBusy) return;
+    final c = widget.controller;
+    if (!c.isAndroidNativeSupported) {
+      _copy(
+        c.exportBackupJson(),
+        AppL10n.t('JSON yedeği', 'JSON backup'),
+      );
+      return;
+    }
     setState(() => _backupBusy = true);
     HapticFeedback.lightImpact();
-    final result = await widget.controller.exportBackupToFile();
+    final saved = await c.exportBackupToFile();
     if (!mounted) return;
     setState(() => _backupBusy = false);
-
-    switch (result) {
-      case BackupFileSaveResult.saved:
-        _toast(
-          AppL10n.t(
-            'Yedek .json dosyası olarak kaydedildi.',
-            'Backup saved as a .json file.',
-          ),
-        );
-      case BackupFileSaveResult.cancelled:
-        break;
-      case BackupFileSaveResult.unsupported:
-        _toast(
-          AppL10n.t(
-            'Dosyaya kaydetme yalnızca Android cihazlarda çalışır. Panoya Kopyala kullanabilirsin.',
-            'Saving to a file is Android-only. You can use Copy Backup instead.',
-          ),
-        );
-      case BackupFileSaveResult.error:
-        _toast(
-          AppL10n.t(
-            'Dosya kaydedilemedi. Farklı bir klasör seçerek tekrar dene.',
-            'Could not save the file. Try choosing a different folder.',
-          ),
-        );
+    if (saved) {
+      _toast(
+        AppL10n.t(
+          'Yedek dosyası kaydedildi (.json).',
+          'Backup file saved (.json).',
+        ),
+      );
     }
   }
 
   Future<void> _handleImportBackupFile() async {
     if (_backupBusy) return;
+    final c = widget.controller;
+    if (!c.isAndroidNativeSupported) {
+      _openImportBackupSheet();
+      return;
+    }
     setState(() => _backupBusy = true);
     HapticFeedback.lightImpact();
-    final status = await widget.controller.importBackupFromFile();
+    final result = await c.importBackupFromFile();
     if (!mounted) return;
     setState(() => _backupBusy = false);
-
-    switch (status) {
-      case BackupFileImportStatus.restored:
-        _toast(
-          AppL10n.t(
-            'Yedek dosyadan başarıyla geri yüklendi.',
-            'Backup restored from file successfully.',
-          ),
-        );
-      case BackupFileImportStatus.cancelled:
-        break;
-      case BackupFileImportStatus.unsupported:
-        _toast(
-          AppL10n.t(
-            'Dosyadan yükleme yalnızca Android cihazlarda çalışır. Metinden Yükle kullanabilirsin.',
-            'File restore is Android-only. You can use Paste JSON instead.',
-          ),
-        );
-      case BackupFileImportStatus.invalidFormat:
-        _toast(
-          AppL10n.t(
-            'Geçersiz yedek dosyası. Geçerli bir GTD .json dosyası seç.',
-            'Invalid backup file. Choose a valid GTD .json file.',
-          ),
-        );
+    if (result == null) return; // user cancelled picker
+    if (result) {
+      _toast(
+        AppL10n.t(
+          'Yedek dosyası başarıyla geri yüklendi.',
+          'Backup file restored successfully.',
+        ),
+      );
+    } else {
+      _toast(
+        AppL10n.t(
+          'Geçersiz yedek dosyası. GTD .json yedeği seçtiğinden emin ol.',
+          'Invalid backup file. Make sure you picked a GTD .json backup.',
+        ),
+      );
     }
   }
 
@@ -1797,7 +1781,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Backup & Restore (JSON File + Clipboard)
+        // Backup & Restore (.json file + clipboard fallback)
         GtdCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1808,8 +1792,8 @@ class _ShieldScreenState extends State<ShieldScreen> {
               const SizedBox(height: 6),
               Text(
                 AppL10n.t(
-                  'Tüm sayaçlarını, takvimini, görevlerini ve ayarlarını doğrudan .json dosyası olarak kaydedip istediğin zaman geri yükleyebilirsin.',
-                  'Save all your counters, calendar, tasks, and settings directly as a .json file and restore them anytime.',
+                  'Tüm sayaçlarını, takvimini, görevlerini ve ayarlarını tek bir .json dosyası olarak telefona kaydet veya seçerek geri yükle.',
+                  'Save all your counters, calendar, tasks, and settings as a .json file or pick a file to restore.',
                 ),
                 style: const TextStyle(
                   fontSize: 11.5,
@@ -1818,80 +1802,82 @@ class _ShieldScreenState extends State<ShieldScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _backupBusy ? null : _handleExportBackupFile,
-                      icon: const Icon(Icons.save_alt_rounded, size: 16),
-                      label: Text(
-                        AppL10n.t('Dosya Kaydet', 'Save File'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+              if (c.isAndroidNativeSupported) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed:
+                            _backupBusy ? null : _handleExportBackupFile,
+                        icon: const Icon(Icons.download_rounded, size: 16),
+                        label: Text(
+                          AppL10n.t('Dosya Kaydet', 'Save .json'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: GtdColors.textPrimary,
-                        foregroundColor: GtdColors.bg,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: GtdColors.accent,
+                          foregroundColor: GtdColors.bg,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
                         ),
-                        elevation: 0,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _backupBusy ? null : _handleImportBackupFile,
-                      icon: const Icon(Icons.folder_open_rounded, size: 16),
-                      label: Text(
-                        AppL10n.t('Dosyadan Yükle', 'Load File'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed:
+                            _backupBusy ? null : _handleImportBackupFile,
+                        icon: const Icon(Icons.upload_file_rounded, size: 16),
+                        label: Text(
+                          AppL10n.t('Dosyadan Yükle', 'Load .json'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: GtdColors.accent,
-                        foregroundColor: GtdColors.bg,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: GtdColors.textPrimary,
+                          foregroundColor: GtdColors.bg,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
                         ),
-                        elevation: 0,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _backupBusy
-                          ? null
-                          : () {
-                              final json = c.exportBackupJson();
-                              _copy(
-                                json,
-                                AppL10n.t('JSON yedeği', 'JSON backup'),
-                              );
-                            },
-                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      onPressed: () {
+                        final json = c.exportBackupJson();
+                        _copy(
+                          json,
+                          AppL10n.t('JSON yedeği', 'JSON backup'),
+                        );
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 15),
                       label: Text(
                         AppL10n.t('Panoya Kopyala', 'Copy JSON'),
-                        style: const TextStyle(fontSize: 11.5),
+                        style: const TextStyle(fontSize: 12),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: GtdColors.textSecondary,
                         side: const BorderSide(color: GtdColors.borderSubtle),
-                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
@@ -1899,18 +1885,18 @@ class _ShieldScreenState extends State<ShieldScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _backupBusy ? null : _openImportBackupSheet,
-                      icon: const Icon(Icons.paste_rounded, size: 14),
+                      onPressed: _openImportBackupSheet,
+                      icon: const Icon(Icons.paste_rounded, size: 15),
                       label: Text(
                         AppL10n.t('Metinden Yükle', 'Paste JSON'),
-                        style: const TextStyle(fontSize: 11.5),
+                        style: const TextStyle(fontSize: 12),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: GtdColors.textSecondary,
                         side: const BorderSide(color: GtdColors.borderSubtle),
-                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
