@@ -3,10 +3,62 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_the_discipline/core/l10n/app_l10n.dart';
 import 'package:get_the_discipline/core/models/gtd_models.dart';
+import 'package:get_the_discipline/core/services/native_bridge.dart';
 import 'package:get_the_discipline/core/state/gtd_controller.dart';
 import 'package:get_the_discipline/main.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeFileBackupBridge extends NativeBridge {
+  String? savedFileName;
+  String? savedContent;
+  String? nextOpenContent;
+  BackupFileSaveResult saveResult = BackupFileSaveResult.saved;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> setLanguageCode(String code) async {}
+
+  @override
+  Future<void> updateBlockedDomains(List<String> domains) async {}
+
+  @override
+  Future<void> syncReminders(List<Map<String, dynamic>> payload) async {}
+
+  @override
+  Future<bool> syncStrictSchedules(List<Map<String, dynamic>> payload) async =>
+      true;
+
+  @override
+  Future<AppVersionInfo> getAppVersion() async =>
+      const AppVersionInfo(versionName: '1.5.0', versionCode: 10);
+
+  @override
+  Future<VpnStatus> getVpnStatus() async =>
+      const VpnStatus(running: false, blockedCount: 0);
+
+  @override
+  Future<StrictModeStatus> getStrictModeStatus() async =>
+      const StrictModeStatus.initial();
+
+  @override
+  Future<bool> isIgnoringBatteryOptimizations() async => false;
+
+  @override
+  Future<BackupFileSaveResult> saveBackupFile({
+    required String fileName,
+    required String content,
+  }) async {
+    savedFileName = fileName;
+    savedContent = content;
+    return saveResult;
+  }
+
+  @override
+  Future<String?> openBackupFile() async => nextOpenContent;
+}
 
 void main() {
   setUpAll(() {
@@ -278,6 +330,54 @@ void main() {
     expect(await restored.importBackupJson(backup), isTrue);
     expect(restored.strictSchedules.length, 1);
     expect(restored.strictSchedules.first.label, 'Anlık Test Kilidi');
+
+    await Future<void>.delayed(Duration.zero);
+  });
+
+  test('Dosyadan .json yedekleme ve geri yukleme akisi', () async {
+    AppL10n.setLanguageCode('tr');
+    SharedPreferences.setMockInitialValues({});
+    final bridge = _FakeFileBackupBridge();
+    final controller = GtdController(nativeBridge: bridge);
+    addTearDown(controller.dispose);
+
+    await controller.init();
+    controller.addAddiction(name: 'Oyun');
+
+    final saveStatus = await controller.exportBackupToFile();
+    expect(saveStatus, BackupFileSaveResult.saved);
+    expect(bridge.savedFileName, startsWith('gtd-backup-'));
+    expect(bridge.savedFileName, endsWith('.json'));
+    expect(bridge.savedContent, isNotNull);
+
+    // Cancelled picker returns cancelled
+    bridge.nextOpenContent = null;
+    expect(
+      await controller.importBackupFromFile(),
+      BackupFileImportStatus.cancelled,
+    );
+
+    // Invalid file returns invalidFormat
+    bridge.nextOpenContent = 'not valid json';
+    expect(
+      await controller.importBackupFromFile(),
+      BackupFileImportStatus.invalidFormat,
+    );
+
+    // Valid exported file restores counters into a fresh controller
+    SharedPreferences.setMockInitialValues({});
+    final restoredController = GtdController(nativeBridge: bridge);
+    addTearDown(restoredController.dispose);
+    await restoredController.init();
+    expect(restoredController.addictions.length, 1);
+
+    bridge.nextOpenContent = bridge.savedContent;
+    expect(
+      await restoredController.importBackupFromFile(),
+      BackupFileImportStatus.restored,
+    );
+    expect(restoredController.addictions.length, 2);
+    expect(restoredController.activeAddiction.name, 'Oyun');
 
     await Future<void>.delayed(Duration.zero);
   });
