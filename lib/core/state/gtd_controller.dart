@@ -37,8 +37,8 @@ class GtdController extends ChangeNotifier {
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
   bool _batteryOptimizationIgnored = false;
   AppVersionInfo _appVersion = const AppVersionInfo(
-    versionName: '1.5.0',
-    versionCode: 10,
+    versionName: '1.5.1',
+    versionCode: 11,
   );
 
   // Focus Timer (wall-clock based so screen lock doesn't drift)
@@ -810,6 +810,26 @@ class GtdController extends ChangeNotifier {
   // ==================== BACKUP / RESTORE (JSON) ====================
   String exportBackupJson() {
     return const JsonEncoder.withIndent('  ').convert(_data.toJson());
+  }
+
+  String suggestedBackupFileName() {
+    final day = GtdSnapshot.dayKeyOf(DateTime.now());
+    return 'gtd-backup-$day.json';
+  }
+
+  Future<bool> exportBackupToFile() async {
+    return _native.exportBackupFile(
+      fileName: suggestedBackupFileName(),
+      content: exportBackupJson(),
+    );
+  }
+
+  /// Returns `null` if user cancelled, `true` if restored, `false` if invalid file.
+  Future<bool?> importBackupFromFile() async {
+    final raw = await _native.importBackupFile();
+    if (raw == null) return null;
+    if (raw.trim().isEmpty) return false;
+    return importBackupJson(raw);
   }
 
   Future<bool> importBackupJson(String raw) async {
