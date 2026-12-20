@@ -19,6 +19,7 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
@@ -28,6 +29,9 @@ class MainActivity : FlutterActivity() {
     private var pendingVpnDomains: ArrayList<String>? = null
     private var pendingNotifResult: MethodChannel.Result? = null
     private var pendingAdminResult: MethodChannel.Result? = null
+    private var pendingSaveBackupResult: MethodChannel.Result? = null
+    private var pendingSaveBackupContent: String? = null
+    private var pendingOpenBackupResult: MethodChannel.Result? = null
     private val bgExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,6 +96,48 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     result.success(true)
+                }
+
+                "saveBackupFile" -> {
+                    val fileName = call.argument<String>("fileName")?.trim()
+                        ?.ifEmpty { "gtd-backup.json" } ?: "gtd-backup.json"
+                    val content = call.argument<String>("content") ?: ""
+                    if (content.isEmpty()) {
+                        result.success("error")
+                        return@setMethodCallHandler
+                    }
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_TITLE, fileName)
+                    }
+                    try {
+                        pendingSaveBackupResult?.success("cancelled")
+                        pendingSaveBackupResult = result
+                        pendingSaveBackupContent = content
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_SAVE_BACKUP)
+                    } catch (_: Exception) {
+                        pendingSaveBackupResult = null
+                        pendingSaveBackupContent = null
+                        result.success("error")
+                    }
+                }
+
+                "openBackupFile" -> {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    try {
+                        pendingOpenBackupResult?.success(null)
+                        pendingOpenBackupResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_OPEN_BACKUP)
+                    } catch (_: Exception) {
+                        pendingOpenBackupResult = null
+                        result.success(null)
+                    }
                 }
 
                 "consumeInitialPanicRequest", "consumePendingPanicLaunch" -> {
@@ -507,6 +553,68 @@ class MainActivity : FlutterActivity() {
             res?.success(StrictModeManager.isDeviceAdminActive(this))
             return
         }
+        if (requestCode == REQ_SAVE_BACKUP) {
+            val res = pendingSaveBackupResult
+            val content = pendingSaveBackupContent
+            pendingSaveBackupResult = null
+            pendingSaveBackupContent = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null || content == null) {
+                res?.success("cancelled")
+                return
+            }
+            bgExecutor.execute {
+                val status = try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        out.write(content.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                        "saved"
+                    } ?: "error"
+                } catch (_: Exception) {
+                    "error"
+                }
+                runOnUiThread {
+                    res?.success(status)
+                }
+            }
+            return
+        }
+        if (requestCode == REQ_OPEN_BACKUP) {
+            val res = pendingOpenBackupResult
+            pendingOpenBackupResult = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                res?.success(null)
+                return
+            }
+            bgExecutor.execute {
+                val content = try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        var exceeded = false
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > MAX_BACKUP_BYTES) {
+                                exceeded = true
+                                break
+                            }
+                            out.write(buf, 0, n)
+                        }
+                        if (exceeded) "" else out.toString(Charsets.UTF_8.name())
+                    }
+                } catch (_: Exception) {
+                    ""
+                }
+                runOnUiThread {
+                    res?.success(content)
+                }
+            }
+            return
+        }
         super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -533,5 +641,8 @@ class MainActivity : FlutterActivity() {
         private const val REQ_VPN = 4101
         private const val REQ_NOTIF = 4102
         private const val REQ_ADMIN = 4103
+        private const val REQ_SAVE_BACKUP = 4104
+        private const val REQ_OPEN_BACKUP = 4105
+        private const val MAX_BACKUP_BYTES = 5 * 1024 * 1024 // 5 MB safety cap
     }
 }
