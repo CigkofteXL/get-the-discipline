@@ -8,6 +8,8 @@ import '../models/gtd_models.dart';
 import '../services/native_bridge.dart';
 import '../storage/local_storage.dart';
 
+enum BackupFileImportStatus { restored, cancelled, invalidFormat, unsupported }
+
 class GtdController extends ChangeNotifier {
   GtdController({
     LocalStorage? storage,
@@ -37,8 +39,8 @@ class GtdController extends ChangeNotifier {
   StrictModeStatus _strictMode = const StrictModeStatus.initial();
   bool _batteryOptimizationIgnored = false;
   AppVersionInfo _appVersion = const AppVersionInfo(
-    versionName: '1.5.1',
-    versionCode: 11,
+    versionName: '1.5.0',
+    versionCode: 10,
   );
 
   // Focus Timer (wall-clock based so screen lock doesn't drift)
@@ -812,24 +814,25 @@ class GtdController extends ChangeNotifier {
     return const JsonEncoder.withIndent('  ').convert(_data.toJson());
   }
 
-  String suggestedBackupFileName() {
-    final day = GtdSnapshot.dayKeyOf(DateTime.now());
-    return 'gtd-backup-$day.json';
-  }
-
-  Future<bool> exportBackupToFile() async {
-    return _native.exportBackupFile(
-      fileName: suggestedBackupFileName(),
+  Future<BackupFileSaveResult> exportBackupToFile() async {
+    if (!_native.isSupported) return BackupFileSaveResult.unsupported;
+    final dateTag = GtdSnapshot.dayKeyOf(DateTime.now());
+    final fileName = 'gtd-backup-$dateTag.json';
+    return _native.saveBackupFile(
+      fileName: fileName,
       content: exportBackupJson(),
     );
   }
 
-  /// Returns `null` if user cancelled, `true` if restored, `false` if invalid file.
-  Future<bool?> importBackupFromFile() async {
-    final raw = await _native.importBackupFile();
-    if (raw == null) return null;
-    if (raw.trim().isEmpty) return false;
-    return importBackupJson(raw);
+  Future<BackupFileImportStatus> importBackupFromFile() async {
+    if (!_native.isSupported) return BackupFileImportStatus.unsupported;
+    final raw = await _native.openBackupFile();
+    if (raw == null) return BackupFileImportStatus.cancelled;
+    if (raw.trim().isEmpty) return BackupFileImportStatus.invalidFormat;
+    final ok = await importBackupJson(raw);
+    return ok
+        ? BackupFileImportStatus.restored
+        : BackupFileImportStatus.invalidFormat;
   }
 
   Future<bool> importBackupJson(String raw) async {
