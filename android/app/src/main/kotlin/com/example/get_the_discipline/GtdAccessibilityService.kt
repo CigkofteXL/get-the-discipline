@@ -16,10 +16,12 @@ class GtdAccessibilityService : AccessibilityService() {
     private var lastTamperAt = 0L
     private var lastScanAt = 0L
     private var lastToastAt = 0L
+    private var lastGuardSyncAt = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         isRunning = true
+        GtdGuardService.sync(this)
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
@@ -41,9 +43,19 @@ class GtdAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString()?.trim()?.lowercase(Locale.US) ?: return
         if (pkg.isEmpty() || pkg == packageName.lowercase(Locale.US)) return
 
-        if (!StrictModeManager.isEffectivelyLocked(this)) return
-
         val now = System.currentTimeMillis()
+        val locked = StrictModeManager.isEffectivelyLocked(this)
+        if (!locked) {
+            if (GtdGuardService.isRunning) {
+                GtdGuardService.sync(this)
+            }
+            return
+        }
+
+        if (!GtdGuardService.isRunning && now - lastGuardSyncAt > 15_000L) {
+            lastGuardSyncAt = now
+            GtdGuardService.sync(this)
+        }
 
         // 1. Blocked escape apps (browsers, VPNs, social media, etc.)
         if (pkg in StrictModeManager.getBlockedPackages(this)) {
