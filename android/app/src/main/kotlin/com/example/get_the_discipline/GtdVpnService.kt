@@ -33,6 +33,7 @@ class GtdVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                setShouldRun(this, false)
                 stopVpn()
                 stopSelf()
                 return START_NOT_STICKY
@@ -61,13 +62,22 @@ class GtdVpnService : VpnService() {
                 } else {
                     loadBlockedDomains(this)
                 }
+                setShouldRun(this, true)
                 startVpn()
                 return START_STICKY
             }
         }
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (shouldRun(this) || StrictModeManager.isEffectivelyLocked(this)) {
+            GtdGuardService.scheduleRestore(this, 1000L)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onRevoke() {
+        setShouldRun(this, false)
         stopVpn()
         super.onRevoke()
     }
@@ -199,14 +209,17 @@ class GtdVpnService : VpnService() {
             .setContentIntent(openPending)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -428,6 +441,7 @@ class GtdVpnService : VpnService() {
 
         private const val PREFS_NAME = "gtd_native_prefs"
         private const val KEY_BLOCKED_DOMAINS = "blocked_domains"
+        private const val KEY_VPN_SHOULD_RUN = "vpn_should_run"
         private const val CHANNEL_ID = "gtd_vpn"
         private const val NOTIFICATION_ID = 2001
         private const val VPN_ADDRESS = "10.215.173.1"
@@ -440,6 +454,38 @@ class GtdVpnService : VpnService() {
 
         val blockedCount = AtomicInteger(0)
         private val blockedDomains = CopyOnWriteArraySet<String>()
+
+        fun shouldRun(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_VPN_SHOULD_RUN, false)
+
+        fun setShouldRun(context: Context, value: Boolean) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_VPN_SHOULD_RUN, value)
+                .apply()
+        }
+
+        fun startIfPrepared(context: Context): Boolean {
+            val appCtx = context.applicationContext
+            if (VpnService.prepare(appCtx) != null) return false
+            loadBlockedDomains(appCtx)
+            val intent = Intent(appCtx, GtdVpnService::class.java).apply {
+                action = ACTION_START
+            }
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    appCtx.startForegroundService(intent)
+                } else {
+                    appCtx.startService(intent)
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         fun normalizeDomain(raw: String): String {
             var value = raw.trim().lowercase(Locale.US)
