@@ -47,12 +47,29 @@ class ReminderReceiver : BroadcastReceiver() {
                     )
                 )
             }
+            ACTION_RESTORE_PROTECTION -> {
+                restoreProtection(context)
+            }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 ReminderScheduler.rescheduleAll(context)
+                restoreProtection(context)
             }
         }
+    }
+
+    private fun restoreProtection(context: Context) {
+        if (StrictModeManager.isEffectivelyLocked(context)) {
+            GtdGuardService.sync(context)
+        }
+        if (GtdVpnService.shouldRun(context) && !GtdVpnService.isRunning) {
+            GtdVpnService.startIfPrepared(context)
+        }
+    }
+
+    companion object {
+        const val ACTION_RESTORE_PROTECTION = "com.example.get_the_discipline.RESTORE_PROTECTION"
     }
 }
