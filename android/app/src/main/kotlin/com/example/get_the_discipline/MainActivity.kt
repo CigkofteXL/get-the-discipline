@@ -3,6 +3,7 @@ package com.example.get_the_discipline
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.StatusBarManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -39,6 +40,17 @@ class MainActivity : FlutterActivity() {
             pendingOpenPanic = true
             intent?.removeExtra(EXTRA_OPEN_PANIC)
         }
+        updateProtectionRuntimeState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateProtectionRuntimeState()
+    }
+
+    override fun onPause() {
+        updateProtectionRuntimeState()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -65,6 +77,24 @@ class MainActivity : FlutterActivity() {
         if (intent == null) return false
         return intent.action == ACTION_OPEN_PANIC ||
             intent.getBooleanExtra(EXTRA_OPEN_PANIC, false)
+    }
+
+    private fun updateExcludeFromRecents() {
+        val shouldExclude = StrictModeManager.isEffectivelyLocked(this) ||
+            GtdVpnService.isRunning ||
+            GtdVpnService.shouldRun(this)
+        try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.appTasks?.forEach { task ->
+                task.setExcludeFromRecents(shouldExclude)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun updateProtectionRuntimeState() {
+        GtdGuardService.sync(this)
+        updateExcludeFromRecents()
     }
 
     override fun onDestroy() {
@@ -94,6 +124,7 @@ class MainActivity : FlutterActivity() {
                         } catch (_: Exception) {
                         }
                     }
+                    GtdGuardService.sync(this)
                     result.success(true)
                 }
 
@@ -189,6 +220,7 @@ class MainActivity : FlutterActivity() {
                     val prepareIntent = VpnService.prepare(this)
                     if (prepareIntent == null) {
                         launchVpnService(domains)
+                        updateProtectionRuntimeState()
                         result.success(true)
                     } else {
                         pendingVpnResult?.success(false)
@@ -204,6 +236,7 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                         return@setMethodCallHandler
                     }
+                    GtdVpnService.setShouldRun(this, false)
                     val stopIntent = Intent(this, GtdVpnService::class.java).apply {
                         action = GtdVpnService.ACTION_STOP
                     }
@@ -211,6 +244,7 @@ class MainActivity : FlutterActivity() {
                         startService(stopIntent)
                     } catch (_: Exception) {
                     }
+                    updateProtectionRuntimeState()
                     result.success(true)
                 }
 
@@ -281,7 +315,7 @@ class MainActivity : FlutterActivity() {
                             @Suppress("DEPRECATION")
                             packageManager.getPackageInfo(packageName, 0)
                         }
-                        val versionName = info.versionName ?: "1.5.1"
+                        val versionName = info.versionName ?: "1.5.2"
                         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                             info.longVersionCode
                         } else {
@@ -297,8 +331,8 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Exception) {
                         result.success(
                             mapOf(
-                                "versionName" to "1.5.1",
-                                "versionCode" to 11L
+                                "versionName" to "1.5.2",
+                                "versionCode" to 12L
                             )
                         )
                     }
@@ -400,12 +434,17 @@ class MainActivity : FlutterActivity() {
 
                 // ==================== STRICT MODE ====================
                 "getStrictModeStatus" -> {
+                    updateProtectionRuntimeState()
                     result.success(StrictModeManager.getStatusMap(this))
                 }
 
                 "syncStrictSchedules" -> {
-                    val json = call.argument<String>("schedulesJson") ?: "[]"
-                    result.success(StrictModeManager.syncSchedules(this, json))
+                    val ok = StrictModeManager.syncSchedules(
+                        this,
+                        call.argument<String>("schedulesJson") ?: "[]"
+                    )
+                    updateProtectionRuntimeState()
+                    result.success(ok)
                 }
 
                 "requestDeviceAdmin" -> {
@@ -482,15 +521,21 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "enableStrictMode" -> {
-                    result.success(StrictModeManager.enableStrictMode(this))
+                    val ok = StrictModeManager.enableStrictMode(this)
+                    updateProtectionRuntimeState()
+                    result.success(ok)
                 }
 
                 "requestStrictUnlock" -> {
-                    result.success(StrictModeManager.requestUnlock(this))
+                    val ok = StrictModeManager.requestUnlock(this)
+                    updateProtectionRuntimeState()
+                    result.success(ok)
                 }
 
                 "cancelStrictUnlock" -> {
-                    result.success(StrictModeManager.cancelUnlock(this))
+                    val ok = StrictModeManager.cancelUnlock(this)
+                    updateProtectionRuntimeState()
+                    result.success(ok)
                 }
 
                 "setStrictCooldown" -> {
@@ -505,12 +550,16 @@ class MainActivity : FlutterActivity() {
 
                 "addBlockedPackage" -> {
                     val pkg = call.argument<String>("package") ?: ""
-                    result.success(StrictModeManager.addBlockedPackage(this, pkg))
+                    val ok = StrictModeManager.addBlockedPackage(this, pkg)
+                    if (ok) GtdGuardService.sync(this)
+                    result.success(ok)
                 }
 
                 "removeBlockedPackage" -> {
                     val pkg = call.argument<String>("package") ?: ""
-                    result.success(StrictModeManager.removeBlockedPackage(this, pkg))
+                    val ok = StrictModeManager.removeBlockedPackage(this, pkg)
+                    if (ok) GtdGuardService.sync(this)
+                    result.success(ok)
                 }
 
                 "getInstalledApps" -> {
@@ -528,6 +577,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun launchVpnService(domains: ArrayList<String>) {
+        GtdVpnService.setShouldRun(this, true)
         val intent = Intent(this, GtdVpnService::class.java).apply {
             action = GtdVpnService.ACTION_START
             putStringArrayListExtra(GtdVpnService.EXTRA_DOMAINS, domains)
@@ -548,6 +598,7 @@ class MainActivity : FlutterActivity() {
             pendingVpnDomains = null
             if (resultCode == Activity.RESULT_OK) {
                 launchVpnService(domains)
+                updateProtectionRuntimeState()
                 res?.success(true)
             } else {
                 res?.success(false)
